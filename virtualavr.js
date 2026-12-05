@@ -29,9 +29,6 @@ var adc;
 const ports = {};
 const listeningModes = {};
 const activeAnalogListeners = new Set();
-// We don't strictly need a set for digital listeners since they are event-driven in handlePort,
-// but tracking them helps maintain the separation requested.
-const activeDigitalListeners = new Set();
 // Serial input state of the *current* firmware run. The input stream and its
 // handler live at module level so that a firmware reload does not stack
 // duplicate listeners; each run (re)points usart/callback at its own instances.
@@ -432,11 +429,9 @@ function processMessage(msg, callbackPinState) {
         if (msg.mode === 'analog' || msg.mode === 'pwm') {
             listeningModes[msg.pin] = 'analog';
             activeAnalogListeners.add(msg.pin);
-            activeDigitalListeners.delete(msg.pin);
         } else if (msg.mode === 'digital') {
             listeningModes[msg.pin] = 'digital';
             activeAnalogListeners.delete(msg.pin);
-            activeDigitalListeners.add(msg.pin);
             const cpuTime = (cpu.cycles / clockFrequency).toFixed(6);
             // Immediately publish the current state
             if (mapping && (mapping.port === 'B' || mapping.port === 'D')) {
@@ -446,7 +441,6 @@ function processMessage(msg, callbackPinState) {
         } else {
             listeningModes[msg.pin] = undefined;
             activeAnalogListeners.delete(msg.pin);
-            activeDigitalListeners.delete(msg.pin);
         }
     } else if (msg.type === 'fakePinState' || msg.type === 'pinState') {
         if (typeof msg.state === 'boolean') {
