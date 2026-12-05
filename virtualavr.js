@@ -294,14 +294,27 @@ const runCode = async (hexContent, portCallback) => {
     handlePort('D', portCallback);
 
     const usart = new avr8js.AVRUSART(cpu, avr8js.usart0Config, clockFrequency);
+    // Coalesce serial TX into one write per tick (cuts GC pressure on busy
+    // Serial.print loops). shortcut: no drain/backpressure handling — add it if a
+    // client reads slowly enough to fill the fd 4 buffer.
+    const txQueue = [];
+    let txScheduled = false;
+    const flushTx = () => {
+        if (txQueue.length === 0) return;
+        output.write(Buffer.from(txQueue));
+        txQueue.length = 0;
+        txScheduled = false;
+    };
     usart.onByteTransmit = data => {
-            const arrBuff = new Uint8Array(1);
-            arrBuff[0] = data;
-            output.write(arrBuff);
-            if (serialDebug) {
-                portCallback({ type: 'serialDebug', direction: 'TX', bytes: [data] });
-            }
-    }
+        txQueue.push(data);
+        if (serialDebug) {
+            portCallback({ type: 'serialDebug', direction: 'TX', bytes: [data] });
+        }
+        if (!txScheduled) {
+            txScheduled = true;
+            setImmediate(flushTx);
+        }
+    };
     usart.onRxComplete = () => sendNextChar();
     // Point the module-level serial input at this run's usart. Bytes buffered
     // while no firmware was running (e.g. during a reload) are drained now.
@@ -407,6 +420,7 @@ const runCode = async (hexContent, portCallback) => {
             }
         }
     }
+    flushTx();
 }
 
 function sendNextChar() {
