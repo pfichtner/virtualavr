@@ -8,11 +8,11 @@ const intelhex = require('intel-hex');
 
 const ws = require('ws');
 
-const PUBLISH_MILLIS = process.env.PUBLISH_MILLIS || 250;
+const PUBLISH_MILLIS = Number(process.env.PUBLISH_MILLIS) || 250;
 const BATCH_MILLIS = Number(process.env.BATCH_MILLIS) || 0;
 const INSTRUCTION_CHUNK_SIZE = Number(process.env.INSTRUCTION_CHUNK_SIZE) || 500000;
 const REALTIME = process.env.REALTIME === 'true';
-const MIN_DIFF_TO_PUBLISH = process.env.MIN_DIFF_TO_PUBLISH || 0;
+const MIN_DIFF_TO_PUBLISH = Number(process.env.MIN_DIFF_TO_PUBLISH) || 0;
 let isPaused = !!process.env.PAUSE_ON_START;
 const WS_TOKEN = process.env.WS_TOKEN || '';
 
