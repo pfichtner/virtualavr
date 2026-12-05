@@ -225,6 +225,8 @@ class PersistentEEPROMBackend extends avr8js.EEPROMMemoryBackend {
     }
 
     persist() {
+          // Write in place: a renameSync over a single-file bind mount would hide the new
+          // bytes behind the mount point and never reach the host file, breaking persistence.
         fs.writeFileSync(this.filePath, this.memory);
     }
 }
