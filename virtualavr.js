@@ -372,7 +372,7 @@ const runCode = async (hexContent, portCallback) => {
                 processMessage(messageQueue.shift(), portCallback);
             }
         } catch (e) {
-            console.log(e);
+            console.error(e);
         }
 
         const now = new Date();
@@ -590,10 +590,12 @@ function main() {
 
     // Graceful shutdown on SIGTERM/SIGINT
     const shutdown = () => {
+        if (batchTimer) clearTimeout(batchTimer);
         console.log('Shutting down gracefully...');
         shuttingDown = true;
         fs.unwatchFile(hexPath);
         shouldStop = true;
+        serialState.usart = null;
         wss.close(() => {
             process.exit(0);
         });
