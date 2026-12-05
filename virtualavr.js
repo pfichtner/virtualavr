@@ -423,6 +423,7 @@ function sendMessage(msg) {
 }
 
 function processMessage(msg, callbackPinState) {
+    if (!msg || typeof msg !== 'object') return;
     // { "type": "pinMode", "pin": "12", "mode": "analog" }
     const mapping = pinToAvr[msg.pin];
     if (msg.type === 'pinMode') {
