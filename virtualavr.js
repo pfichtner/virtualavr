@@ -490,7 +490,7 @@ function main() {
             pendingMessages.forEach(msg => {
                 const json = JSON.stringify(msg);
                 wss.clients.forEach(client => {
-                    if (client !== ws && client.readyState === ws.WebSocket.OPEN) {
+                    if (client.readyState === ws.WebSocket.OPEN) {
                         client.send(json);
                     }
                 });
@@ -509,7 +509,7 @@ function main() {
         } else {
             const json = JSON.stringify(msg);
             wss.clients.forEach(client => {
-                if (client !== ws && client.readyState === ws.WebSocket.OPEN) {
+                if (client.readyState === ws.WebSocket.OPEN) {
                     client.send(json);
                 }
             });
