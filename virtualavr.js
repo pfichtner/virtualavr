@@ -564,6 +564,7 @@ function main() {
                 reloadQueued = false;
                 console.log(`Reloading firmware from ${hexPath}...`);
                 shouldStop = true;
+                serialState.usart = null;
                 await runPromise;
                 if (shuttingDown) {
                     return;
