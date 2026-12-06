@@ -4,14 +4,6 @@ const path = require('path');
 const DEFAULT_FQBN = 'arduino:avr:uno';
 const DEFAULT_EEPROM_SIZE = 1024;
 
-// Well-known EEPROM sizes for FQBNs that have no board config yet (looked up by
-// the base FQBN, menu options ignored), so an unconfigured Mega keeps its full
-// 4096-byte ATmega2560 EEPROM instead of the 1024 default that would truncate
-// a 4 KB EEPROM file. Drop a board-config/<board>.js instead for full support.
-const KNOWN_FQBN_EEPROM = {
-  'arduino:avr:mega': 4096,
-};
-
 // One config file per board: drop a new <board>.js in this directory and it is
 // picked up automatically. Files are sorted by name so the discovery order is
 // deterministic across runs and environments (fs.readdirSync is not ordered).
@@ -99,10 +91,7 @@ function resolveEepromSize(env = process.env) {
   }
   const fqbn = env.BUILD_FQBN;
   const mcu = resolveMcu(fqbn);
-  // Fall back to a well-known size for FQBNs without a board config, then
-  // the default; the base FQBN (menu options ignored) matches resolveMcu.
-  const base = fqbn && fqbn.split(':').slice(0, 3).join(':');
-  return (mcu && eepromByMcu[mcu]) || KNOWN_FQBN_EEPROM[base] || DEFAULT_EEPROM_SIZE;
+  return (mcu && eepromByMcu[mcu]) || DEFAULT_EEPROM_SIZE;
 }
 
 module.exports = {

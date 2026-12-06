@@ -52,4 +52,14 @@ describe('board-config', () => {
       { fqbn: 'arduino:avr:uno', mcu: 'atmega328p', clockFrequency: 8e6 },
     ])).toThrow(/Duplicate FQBN/);
     });
+  it('resolves the Mega by FQBN', () => {
+    const mega = resolveBoard('arduino:avr:mega');
+    expect(mega.fqbn).toBe('arduino:avr:mega');
+    expect(mega.mcu).toBe('atmega2560');
+    expect(mega.clockFrequency).toBe(16e6);
+    expect(mega.eepromSize).toBe(4096);
+    expect(mega.digitalPorts).toEqual(['B', 'C', 'D', 'E', 'G', 'H']);
+    expect(mega.analogPorts).toEqual(['D', 'F', 'K']);
+    expect(Object.keys(mega.pinMappings)).toHaveLength(70);
+   });
 });
