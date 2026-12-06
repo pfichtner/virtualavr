@@ -1,4 +1,4 @@
-const { resolveBoard, resolveEepromSize } = require('../board-config');
+const { resolveBoard, resolveEepromSize, buildBoardByFqbn } = require('../board-config');
 
 describe('board-config', () => {
   it('resolves the Uno by FQBN', () => {
@@ -30,4 +30,11 @@ describe('board-config', () => {
     expect(resolveEepromSize({ EEPROM_SIZE: '256' })).toBe(256);
     expect(() => resolveEepromSize({ EEPROM_SIZE: '0' })).toThrow();
   });
+
+  it('rejects duplicate FQBNs instead of keeping an arbitrary one', () => {
+    expect(() => buildBoardByFqbn([
+      { fqbn: 'arduino:avr:uno', mcu: 'atmega328p' },
+      { fqbn: 'arduino:avr:uno', mcu: 'atmega328p', clockFrequency: 8e6 },
+    ])).toThrow(/Duplicate FQBN/);
+    });
 });
