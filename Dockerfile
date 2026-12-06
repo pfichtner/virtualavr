@@ -8,6 +8,7 @@ WORKDIR /app
 ADD package-lock.json package.json /app/
 RUN npm i
 ADD virtualavr.js healthcheck.js /app/
+ADD board-config /app/board-config/
 
 WORKDIR /sketch
 ADD /sketch /sketch/

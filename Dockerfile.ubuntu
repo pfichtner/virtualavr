@@ -11,6 +11,7 @@ WORKDIR /app
 ADD package-lock.json package.json /app/
 RUN npm i
 ADD virtualavr.js healthcheck.js /app/
+ADD board-config /app/board-config/
 
 ADD entrypoint.sh /usr/local/bin
 ADD supported-env /usr/local/share/virtualavr/supported-env

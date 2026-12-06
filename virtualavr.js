@@ -50,30 +50,13 @@ input.on('data', data => {
         }
 });
 
-const clockFrequency = 16e6;  // 16 MHz
-const unoPinMappings = {
-     '0': { port: 'D', pin: 0 },
-     '1': { port: 'D', pin: 1 },
-     '2': { port: 'D', pin: 2 },
-     '3': { port: 'D', pin: 3, pwmFrequency: 490 }, // PWM (Timer 2)
-     '4': { port: 'D', pin: 4 },
-     '5': { port: 'D', pin: 5, pwmFrequency: 980 }, // PWM (Timer 0)
-     '6': { port: 'D', pin: 6, pwmFrequency: 980 }, // PWM (Timer 0)
-     '7': { port: 'D', pin: 7 },
-     '8': { port: 'B', pin: 0 },
-     '9': { port: 'B', pin: 1, pwmFrequency: 490 }, // PWM (Timer 1)
-    '10': { port: 'B', pin: 2, pwmFrequency: 490 }, // PWM (Timer 1)
-    '11': { port: 'B', pin: 3, pwmFrequency: 490 }, // PWM (Timer 2)
-    '12': { port: 'B', pin: 4 },
-    '13': { port: 'B', pin: 5 },
-    'A0': { port: 'C', pin: 0 },
-    'A1': { port: 'C', pin: 1 },
-    'A2': { port: 'C', pin: 2 },
-    'A3': { port: 'C', pin: 3 },
-    'A4': { port: 'C', pin: 4 },
-    'A5': { port: 'C', pin: 5 },
-};
-// TODO use pwmFrequency
+// Board-specific config (pins, clock, EEPROM, ports) lives in board-config/.
+// The active board is chosen by BUILD_FQBN (default arduino:avr:uno); see
+// board-config/index.js. resolveEepromSize is re-exported below for tests.
+const { resolveBoard, resolveEepromSize } = require('./board-config');
+const board = resolveBoard();
+const clockFrequency = board.clockFrequency;
+const pinMappings = board.pinMappings;
 
 
 /**
@@ -85,7 +68,7 @@ const unoPinMappings = {
 const pinToAvr = {};
 const portAvrPinToArduino = {};
 
-for (const [arduinoPin, mapping] of Object.entries(unoPinMappings)) {
+for (const [arduinoPin, mapping] of Object.entries(pinMappings)) {
     pinToAvr[arduinoPin] = mapping;
     // Support 'D' prefix for digital pins (e.g., 'D13')
     if (!arduinoPin.startsWith('A')) {
@@ -100,7 +83,7 @@ for (const [arduinoPin, mapping] of Object.entries(unoPinMappings)) {
 
 const pinToIndex = {};
 let pinCounter = 0;
-for (const arduinoPin of Object.keys(unoPinMappings)) {
+for (const arduinoPin of Object.keys(pinMappings)) {
     pinToIndex[arduinoPin] = pinCounter++;
     if (!arduinoPin.startsWith('A')) pinToIndex['D' + arduinoPin] = pinToIndex[arduinoPin];
 }
@@ -113,89 +96,6 @@ const LAST_STATE_PUBLISHED_OFFSET = 3;
 const PIN_HIGH_CYCLES_OFFSET = 4;
 
 const args = process.argv.slice(2);
-
-const DEFAULT_EEPROM_SIZE = 1024;
-
-// EEPROM sizes (in bytes) of the MCUs the supported FQBNs are based on
-const EEPROM_SIZE_BY_MCU = {
-    atmega328p: 1024,
-    atmega32u4: 1024,
-    atmega2560: 4096,
-    atmega1280: 4096,
-    atmega168: 512,
-    atmega88: 512,
-    atmega8: 512,
-    atmega48: 256,
-    attiny85: 512,
-    attiny84: 512,
-    attiny45: 256,
-    attiny44: 256,
-    attiny25: 128,
-    attiny24: 128,
-};
-
-// Default MCU per FQBN (PACKAGER:ARCH:BOARD) for boards that do not select
-// one through their "cpu"/"mcu"/"chip" menu option
-const MCU_BY_FQBN = {
-    'arduino:avr:uno': 'atmega328p',
-    'arduino:avr:nano': 'atmega328p',
-    'arduino:avr:mega': 'atmega2560',
-    'arduino:avr:pro': 'atmega328p',
-    'arduino:avr:mini': 'atmega328p',
-    'arduino:avr:ethernet': 'atmega328p',
-    'arduino:avr:fio': 'atmega328p',
-    'arduino:avr:micro': 'atmega32u4',
-    'arduino:avr:leonardo': 'atmega32u4',
-    'arduino:avr:yun': 'atmega32u4',
-    'arduino:avr:gemma': 'attiny85',
-};
-
-function findMcu(token) {
-    if (!token) {
-        return undefined;
-    }
-    if (EEPROM_SIZE_BY_MCU[token]) {
-        return token;
-    }
-    if (/^\d+$/.test(token)) {
-        // Board menu options like "chip=85" (ATTinyCore) or "cpu=8"
-        return findMcu(`attiny${token}`) || findMcu(`atmega${token}`);
-    }
-    // Board menu options like "cpu=atmega328" (ATmega328P)
-    return Object.keys(EEPROM_SIZE_BY_MCU)
-        .filter(mcu => mcu.startsWith(token) || token.startsWith(mcu))
-        .sort((a, b) => b.length - a.length)[0];
-}
-
-function resolveMcu(fqbn) {
-    if (!fqbn) {
-        return undefined;
-    }
-    const [packager, arch, board, ...options] = fqbn.split(':');
-    if (!board) {
-        return undefined;
-    }
-    const menuOption = /(?:^|,)(?:cpu|mcu|chip)=([^,]+)/.exec(options.join(','));
-    if (menuOption) {
-        const mcu = findMcu(menuOption[1].toLowerCase());
-        if (mcu) {
-            return mcu;
-        }
-    }
-    return MCU_BY_FQBN[[packager, arch, board].join(':')];
-}
-
-function resolveEepromSize(env = process.env) {
-    if (env.EEPROM_SIZE) {
-        const size = Number(env.EEPROM_SIZE);
-        if (!Number.isInteger(size) || size <= 0) {
-            throw new Error(`Invalid EEPROM_SIZE: ${env.EEPROM_SIZE}`);
-        }
-        return size;
-    }
-    const mcu = resolveMcu(env.BUILD_FQBN);
-    return (mcu && EEPROM_SIZE_BY_MCU[mcu]) || DEFAULT_EEPROM_SIZE;
-}
 
 /**
  * EEPROM backend that keeps its content in a file so that EEPROM values
@@ -250,7 +150,7 @@ const runCode = async (hexContent, portCallback) => {
     for (const portName of Object.keys(ports)) {
         delete ports[portName];
     }
-    for (const mapping of Object.values(unoPinMappings)) {
+    for (const mapping of Object.values(pinMappings)) {
         const portName = mapping.port;
         if (!ports[portName]) {
             ports[portName] = new avr8js.AVRIOPort(cpu, avr8js[`port${portName}Config`]);
@@ -292,8 +192,9 @@ const runCode = async (hexContent, portCallback) => {
             }
         });
     };
-    handlePort('B', portCallback);
-    handlePort('D', portCallback);
+    for (const portName of board.digitalPorts) {
+        handlePort(portName, portCallback);
+    }
 
     const usart = new avr8js.AVRUSART(cpu, avr8js.usart0Config, clockFrequency);
     // Coalesce serial TX into one write per tick (cuts GC pressure on busy
@@ -451,7 +352,7 @@ function processMessage(msg, callbackPinState) {
             activeAnalogListeners.delete(msg.pin);
             const cpuTime = (cpu.cycles / clockFrequency).toFixed(6);
             // Immediately publish the current state
-            if (mapping && (mapping.port === 'B' || mapping.port === 'D')) {
+            if (mapping && board.digitalPorts.includes(mapping.port)) {
                 const state = ports[mapping.port].pinState(mapping.pin) === avr8js.PinState.High;
                 callbackPinState({ type: 'pinState', pin: msg.pin, state: state, cpuTime: cpuTime });
             }
@@ -462,12 +363,12 @@ function processMessage(msg, callbackPinState) {
     } else if (msg.type === 'fakePinState' || msg.type === 'pinState') {
         if (typeof msg.state === 'boolean') {
             // { "type": "pinState", "pin": "12", "state": true }
-            if (mapping && (mapping.port === 'B' || mapping.port === 'D')) {
+            if (mapping && board.digitalPorts.includes(mapping.port)) {
                 ports[mapping.port].setPin(mapping.pin, msg.state);
             }
         } else if (typeof msg.state === 'number') {
             // { "type": "pinState", "pin": "12", "state": 42 }
-            if (mapping && (mapping.port === 'C' || mapping.port === 'D')) {
+            if (mapping && board.analogPorts.includes(mapping.port)) {
                 adc.channelValues[mapping.pin] = msg.state * 5 / 1024;
             }
         }

@@ -1,0 +1,95 @@
+const fs = require('fs');
+const path = require('path');
+
+const DEFAULT_FQBN = 'arduino:avr:uno';
+const DEFAULT_EEPROM_SIZE = 1024;
+
+// One config file per board: drop a new <board>.js in this directory and it is
+// picked up automatically.
+const boards = fs.readdirSync(__dirname)
+      .filter(f => f.endsWith('.js') && f !== 'index.js')
+      .map(f => require(path.join(__dirname, f)));
+
+// Deduplicate by fqbn (first occurrence wins).
+const boardByFqbn = {};
+for (const board of boards) {
+     if (!boardByFqbn[board.fqbn]) {
+         boardByFqbn[board.fqbn] = board;
+      }
+}
+
+// EEPROM sizes (in bytes) of the MCUs the board configs are based on
+const eepromByMcu = {};
+for (const board of boards) {
+     eepromByMcu[board.mcu] = board.eepromSize;
+}
+
+// Select the board config for a FQBN. Pins/clock/eeprom are taken from the
+// matching board; unknown FQBNs fall back to the default board.
+function resolveBoard(fqbn = process.env.BUILD_FQBN) {
+     if (!fqbn) {
+         return boardByFqbn[DEFAULT_FQBN];
+      }
+     const [packager, arch, board] = fqbn.split(':');
+     const key = [packager, arch, board].join(':');
+     return boardByFqbn[key] || boardByFqbn[DEFAULT_FQBN];
+}
+
+function findMcu(token) {
+     if (!token) {
+         return undefined;
+      }
+     if (eepromByMcu[token]) {
+         return token;
+      }
+     if (/^\d+$/.test(token)) {
+          // Board menu options like "chip=85" (ATTinyCore) or "cpu=8"
+         return findMcu(`attiny${token}`) || findMcu(`atmega${token}`);
+      }
+      // Board menu options like "cpu=atmega328" (ATmega328P)
+     return Object.keys(eepromByMcu)
+          .filter(mcu => mcu.startsWith(token) || token.startsWith(mcu))
+          .sort((a, b) => b.length - a.length)[0];
+}
+
+function resolveMcu(fqbn) {
+     if (!fqbn) {
+         return undefined;
+      }
+     const [packager, arch, board, ...options] = fqbn.split(':');
+     if (!board) {
+         return undefined;
+      }
+     const menuOption = /(?:^|,)(?:cpu|mcu|chip)=([^,]+)/.exec(options.join(','));
+     if (menuOption) {
+         const mcu = findMcu(menuOption[1].toLowerCase());
+         if (mcu) {
+             return mcu;
+          }
+      }
+     const matched = boardByFqbn[[packager, arch, board].join(':')];
+     return matched ? matched.mcu : undefined;
+}
+
+function resolveEepromSize(env = process.env) {
+     if (env.EEPROM_SIZE) {
+         const size = Number(env.EEPROM_SIZE);
+         if (!Number.isInteger(size) || size <= 0) {
+             throw new Error(`Invalid EEPROM_SIZE: ${env.EEPROM_SIZE}`);
+          }
+         return size;
+      }
+     const mcu = resolveMcu(env.BUILD_FQBN);
+     return (mcu && eepromByMcu[mcu]) || DEFAULT_EEPROM_SIZE;
+}
+
+module.exports = {
+     resolveBoard,
+     resolveMcu,
+     findMcu,
+     resolveEepromSize,
+     boardByFqbn,
+     eepromByMcu,
+     DEFAULT_FQBN,
+     DEFAULT_EEPROM_SIZE,
+};
