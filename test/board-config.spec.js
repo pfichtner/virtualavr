@@ -20,6 +20,21 @@ describe('board-config', () => {
     expect(nano.pinMappings).toBe(resolveBoard('arduino:avr:uno').pinMappings);
   });
 
+  it('resolves the ATtiny85 by FQBN', () => {
+    const attiny = resolveBoard('arduino:avr:attiny85');
+    expect(attiny.fqbn).toBe('arduino:avr:attiny85');
+    expect(attiny.mcu).toBe('attiny85');
+    expect(attiny.clockFrequency).toBe(8e6);
+    expect(attiny.eepromSize).toBe(512);
+    expect(attiny.digitalPorts).toEqual(['B']);
+    expect(attiny.analogPorts).toEqual([]);
+    expect(Object.keys(attiny.pinMappings)).toHaveLength(6);
+   });
+
+  it('resolves the ATtiny85 EEPROM size from its FQBN', () => {
+    expect(resolveEepromSize({ BUILD_FQBN: 'arduino:avr:attiny85' })).toBe(512);
+   });
+
   it('falls back to the default board for unknown FQBNs', () => {
     expect(resolveBoard('arduino:avr:doesnotexist').fqbn).toBe('arduino:avr:uno');
   });
