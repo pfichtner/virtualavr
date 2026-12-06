@@ -26,6 +26,7 @@ describe('board-config', () => {
 
   it('resolves EEPROM size from FQBN or the EEPROM_SIZE override', () => {
     expect(resolveEepromSize({ BUILD_FQBN: 'arduino:avr:uno' })).toBe(1024);
+    expect(resolveEepromSize({ BUILD_FQBN: 'arduino:avr:mega' })).toBe(4096);
     expect(resolveEepromSize({ EEPROM_SIZE: '256' })).toBe(256);
     expect(() => resolveEepromSize({ EEPROM_SIZE: '0' })).toThrow();
   });
