@@ -89,6 +89,8 @@ docker run -e HARDWARE_COMPONENTS='[{"type":"led","id":"led1","pin":13},{"type":
 ```
 Invalid configurations (unknown type, unknown pin, duplicate id, missing pin) fail simulator startup with an error naming the offending component.
 
+Wokwi circuits: if the sketch is a Wokwi export (a `.zip` containing `diagram.json`) or a `diagram.json` sits next to the sketch file, the entrypoint derives the components from the diagram automatically (currently `wokwi-led` parts wired to Uno pins become `led` components) — no `HARDWARE_COMPONENTS` needed. A diagram always takes precedence over `HARDWARE_COMPONENTS`/`COMPONENTS_FILE`, and an invalid diagram fails container startup.
+
 Supported component types:
 - `led`: `{ "type": "led", "id": "led1", "pin": 13, "activeLow": false }` — reports `on` and PWM `brightness` (0-255) in its state and notifies `componentState` on change.
 - `button`: `{ "type": "button", "id": "button1", "pin": 7, "activeLow": true }` — `activeLow` defaults to `true` (line rests high, e.g. `INPUT_PULLUP`, and is pulled low while pressed); press/release it with `setComponentProperty` (`pressed`).

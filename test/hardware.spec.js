@@ -7,6 +7,7 @@ const {
   ComponentRegistry,
   createDefaultRegistry,
   HardwareManager,
+  diagramToComponents,
   parseComponentsConfig,
 } = require("../hardware");
 
@@ -320,6 +321,57 @@ describe("parseComponentsConfig", () => {
     expect(() =>
       parseComponentsConfig({ HARDWARE_COMPONENTS: '{"board":"uno"}' }),
     ).toThrow(/must be a JSON array/);
+  });
+});
+
+describe("diagramToComponents", () => {
+  // Trimmed copy of test-artifacts/wokwi-zip/project.zip's diagram.json
+  const diagram = {
+    parts: [
+      { type: "wokwi-arduino-uno", id: "uno" },
+      { type: "wokwi-potentiometer", id: "pot1" },
+      { type: "wokwi-led", id: "led1", attrs: { color: "red" } },
+      { type: "wokwi-led", id: "led2", attrs: { color: "yellow" } },
+      { type: "wokwi-led", id: "led3", attrs: { color: "green" } },
+    ],
+    connections: [
+      ["uno:A0", "pot1:SIG"],
+      ["uno:10", "led3:A"],
+      ["uno:11", "led2:A"],
+      // Wokwi may emit the Uno side second; both orders must work.
+      ["led1:A", "uno:12"],
+    ],
+  };
+
+  it("maps wokwi-led parts to led components on their Uno pins", () => {
+    expect(diagramToComponents(diagram)).toEqual([
+      { type: "led", id: "led1", pin: "12" },
+      { type: "led", id: "led2", pin: "11" },
+      { type: "led", id: "led3", pin: "10" },
+    ]);
+  });
+
+  it("ignores parts that have no component implementation yet", () => {
+    expect(
+      diagramToComponents({ parts: [{ type: "wokwi-resistor", id: "r1" }], connections: [] }),
+    ).toEqual([]);
+  });
+
+  it("rejects malformed diagrams instead of guessing", () => {
+    expect(() => diagramToComponents(null)).toThrow(/"parts" and "connections"/);
+    expect(() => diagramToComponents({ parts: [] })).toThrow(/"parts" and "connections"/);
+    expect(() =>
+      diagramToComponents({
+        parts: [{ type: "wokwi-led", attrs: {} }],
+        connections: [],
+      }),
+    ).toThrow(/without an "id"/);
+    expect(() =>
+      diagramToComponents({
+        parts: [{ type: "wokwi-led", id: "led9" }],
+        connections: [["uno:5V", "j2:J"]],
+      }),
+    ).toThrow(/No connection from the Arduino Uno to LED "led9"/);
   });
 });
 

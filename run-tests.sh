@@ -33,7 +33,7 @@ mvn -B -DTESTCONTAINERS_HUB_IMAGE_NAME_PREFIX=localhost \
 
 if [ "$SKIP_PIP_INSTALL" != "true" ]; then
 	python -m pip install --upgrade pip
-	pip install -r demo/python/noise_indicator_light_test/requirements.txt -r demo/python/neo_pixels_test/requirements.txt -r demo/python/websocket_auth_test/requirements.txt -r tests/watch-reload/requirements.txt
+	pip install -r demo/python/noise_indicator_light_test/requirements.txt -r demo/python/wokwi-zip/requirements.txt -r demo/python/neo_pixels_test/requirements.txt -r demo/python/websocket_auth_test/requirements.txt -r tests/watch-reload/requirements.txt
 fi
 
 echo "Running Python tests (ino-file)..."
@@ -48,9 +48,9 @@ pytest demo/python/noise_indicator_light_test -v --junit-xml=demo/python/symlink
 echo "Running Python tests (hex-file)..."
 export SKETCH_FILE=test-artifacts/hex-file/noiselevelindicator.ino.hex 
 pytest demo/python/noise_indicator_light_test -v --junit-xml=demo/python/hex-file/test-results/pytest.xml
-echo "Running Python tests (wokwi-zip)..."
+echo "Running Python tests (wokwi-zip, LED component states from diagram.json)..."
 export SKETCH_FILE=test-artifacts/wokwi-zip/project.zip
-pytest demo/python/noise_indicator_light_test -v --junit-xml=demo/python/wokwi-zip/test-results/pytest.xml
+pytest demo/python/wokwi-zip -v --junit-xml=demo/python/wokwi-zip/test-results/pytest.xml
 
 echo "Running Python tests (install from github)..."
 export SKETCH_FILE=test-artifacts/dl-from-github/TestNeoPixel

@@ -6,6 +6,7 @@ const { ComponentRegistry, createDefaultRegistry } = require("./registry");
 const { HardwareManager } = require("./manager");
 const { LedComponent } = require("./led");
 const { ButtonComponent } = require("./button");
+const { diagramToComponents } = require("./diagram");
 
 // Hardware components are configured either inline as JSON in
 // HARDWARE_COMPONENTS or in a JSON file referenced by COMPONENTS_FILE.
@@ -51,5 +52,6 @@ module.exports = {
   HardwareManager,
   LedComponent,
   ButtonComponent,
+  diagramToComponents,
   parseComponentsConfig,
 };

@@ -2,6 +2,7 @@
 !/package*.json
 !/virtualavr.js
 !/board-config/
+!/hardware/
 !/entrypoint.sh
 !/healthcheck.js
 !/virtualavr-compile-arduino
