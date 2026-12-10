@@ -33,6 +33,10 @@ MIN_DIFF_TO_PUBLISH
 EEPROM_FILE
 EEPROM_SIZE
 
+# Hardware components configuration
+HARDWARE_COMPONENTS
+COMPONENTS_FILE
+
 # WebSocket configuration
 WS_TOKEN
 
