@@ -31,8 +31,8 @@ public class VirtualAvrContainer<SELF extends VirtualAvrContainer<SELF>> extends
 
 	enum EnvVars {
 		VIRTUALDEVICE, DEBUG, VERBOSITY, BAUDRATE, DEVICEUSER, DEVICEGROUP, DEVICEMODE, PAUSE_ON_START,
-		BUILD_EXTRA_FLAGS, FILENAME, PUBLISH_MILLIS, SERIAL_TCP_LISTEN, REALTIME, EEPROM_FILE, EEPROM_SIZE, WS_TOKEN,
-		WATCH, WATCH_INTERVAL, HARDWARE_COMPONENTS
+		BUILD_EXTRA_FLAGS, ENABLE_UNSAFE_INSTALL, FILENAME, PUBLISH_MILLIS, SERIAL_TCP_LISTEN, REALTIME, EEPROM_FILE,
+		EEPROM_SIZE, WS_TOKEN, WATCH, WATCH_INTERVAL, HARDWARE_COMPONENTS
 	}
 
 	private static final String VIRTUAL_AVR = "VirtualAVR";
@@ -181,6 +181,19 @@ public class VirtualAvrContainer<SELF extends VirtualAvrContainer<SELF>> extends
 
 	public VirtualAvrContainer<?> withBuildExtraFlags(String cFlags) {
 		return withEnv(EnvVars.BUILD_EXTRA_FLAGS, cFlags);
+	}
+
+	/**
+	 * Permits the container to install libraries from Git URLs or ZIP files, which
+	 * arduino-cli disables by default. Needed when a sketch's {@code libraries.txt}
+	 * references git/zip libraries (e.g. the DHT22 demo's Adafruit libraries),
+	 * otherwise the sketch fails to compile and the container exits on start. See
+	 * the image's {@code ENABLE_UNSAFE_INSTALL} environment variable.
+	 *
+	 * @return this container instance
+	 */
+	public VirtualAvrContainer<?> withUnsafeInstall() {
+		return withEnv(EnvVars.ENABLE_UNSAFE_INSTALL, true);
 	}
 
 	public VirtualAvrContainer<?> withSketchFile(File sketchFile) {

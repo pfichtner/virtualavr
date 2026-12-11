@@ -64,7 +64,8 @@ def docker_container():
         environment={
             "FILENAME": sketch_file,
             "HARDWARE_COMPONENTS": json.dumps(COMPONENTS),
-        },
+            "ENABLE_UNSAFE_INSTALL": "true",
+          },
     )
 
     container.reload()

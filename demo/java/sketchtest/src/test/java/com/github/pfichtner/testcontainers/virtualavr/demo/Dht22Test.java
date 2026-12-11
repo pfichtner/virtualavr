@@ -33,6 +33,7 @@ class Dht22Test {
 
 	@Container
 	static VirtualAvrContainer<?> virtualAvrContainer = virtualAvrContainer(property("virtualavr.dht22.sketchfile")) //
+					.withUnsafeInstall() //
 					.withHardwareComponents(COMPONENTS);
 
 	private static File property(String name) {
