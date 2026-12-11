@@ -32,7 +32,7 @@ public class VirtualAvrContainer<SELF extends VirtualAvrContainer<SELF>> extends
 	enum EnvVars {
 		VIRTUALDEVICE, DEBUG, VERBOSITY, BAUDRATE, DEVICEUSER, DEVICEGROUP, DEVICEMODE, PAUSE_ON_START,
 		BUILD_EXTRA_FLAGS, FILENAME, PUBLISH_MILLIS, SERIAL_TCP_LISTEN, REALTIME, EEPROM_FILE, EEPROM_SIZE, WS_TOKEN,
-		WATCH, WATCH_INTERVAL
+		WATCH, WATCH_INTERVAL, HARDWARE_COMPONENTS
 	}
 
 	private static final String VIRTUAL_AVR = "VirtualAVR";
@@ -211,6 +211,19 @@ public class VirtualAvrContainer<SELF extends VirtualAvrContainer<SELF>> extends
 
 	public VirtualAvrContainer<?> withPublishMillis(int millis) {
 		return withEnv(EnvVars.PUBLISH_MILLIS, millis);
+	}
+
+	/**
+	 * Configures the simulated hardware components the container runs, as a JSON
+	 * document (a plain array of component configs, or an object with a
+	 * {@code components} array). See the image's {@code HARDWARE_COMPONENTS}
+	 * environment variable. Without this the container has no components.
+	 *
+	 * @param componentsJson the JSON component configuration
+	 * @return this container instance
+	 */
+	public VirtualAvrContainer<?> withHardwareComponents(String componentsJson) {
+		return withEnv(EnvVars.HARDWARE_COMPONENTS, componentsJson);
 	}
 
 	/**

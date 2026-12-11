@@ -82,7 +82,7 @@ The screencast is not uptodate!!!
 - Any message that has an "replyId" gets replied by virtualavr (see [Sent by virtualavr](#sent-by-virtualavr))
 
 # Hardware components
-Experimental, first step of issue #476 (Phase 1: framework, LED and button; DHT22/LCD1602 follow in Phase 2). Simulated peripherals are connected to the AVR pins and can be inspected and driven through the WebSocket API, without any graphical frontend. When no components are configured, simulator behaviour is unchanged.
+Experimental, part of issue #476 (framework, LED, button, and DHT22; LCD1602 and others follow). Simulated peripherals are connected to the AVR pins and can be inspected and driven through the WebSocket API, without any graphical frontend. When no components are configured, simulator behaviour is unchanged.
 
 Configure components as JSON, either inline in `HARDWARE_COMPONENTS` or in a file referenced by `COMPONENTS_FILE` (a plain array or an object with a `components` array):
 ```
@@ -95,6 +95,7 @@ Wokwi circuits: if the sketch is a Wokwi export (a `.zip` containing `diagram.js
 Supported component types:
 - `led`: `{ "type": "led", "id": "led1", "pin": 13, "activeLow": false }` — reports `on` and PWM `brightness` (0-255) in its state and advertises `on`/`off`/`toggle` events (broadcast as `componentState` once a listener is registered).
 - `button`: `{ "type": "button", "id": "button1", "pin": 7, "activeLow": true }` — `activeLow` defaults to `true` (line rests high, e.g. `INPUT_PULLUP`, and is pulled low while pressed); press/release it with `setComponentProperty` (`pressed`).
+- `dht22`: `{ "type": "dht22", "id": "temperature", "pin": 2, "temperature": 23.5, "humidity": 65 }` — a single-wire temperature/humidity sensor that a sketch reads through the Adafruit `DHT.h` library. The component drives the 40-bit reply on the data pin in simulated time, so the values are deterministic and independent of any graphical frontend; they appear in the state as `temperature` and `humidity` and can be changed at runtime with `setComponentProperty` (`temperature`, `humidity`).
 
 Component state can be queried with `{ "type": "getComponents" }` (replied as `{ "type": "components", "components": [...] }`) and pushed on change as `{ "type": "componentState", "id": ..., "state": ... }` — but only after a listener is registered with `listenComponent` (which also reports the current value right away, like `pinMode`, so a late subscriber does not miss a state that never changes afterwards). Requesting an unknown component or event is answered with `{ "type": "error", "message": ... }`.
 

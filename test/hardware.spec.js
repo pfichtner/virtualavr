@@ -64,11 +64,11 @@ function createContext() {
 }
 
 describe("ComponentRegistry", () => {
-  it("pre-registers led and button", () => {
+  it("pre-registers led, button and dht22", () => {
     const registry = createDefaultRegistry();
-    expect(registry.listTypes()).toEqual(["button", "led"]);
+    expect(registry.listTypes()).toEqual(["button", "dht22", "led"]);
     expect(registry.has("led")).toBe(true);
-    expect(registry.has("dht22")).toBe(false);
+    expect(registry.has("dht22")).toBe(true);
   });
 
   it("creates instances by type and rejects unknown types", () => {
@@ -129,13 +129,13 @@ describe("HardwareManager", () => {
     expect(manager.listComponents()).toEqual([]);
   });
 
-  it("rejects not-yet-implemented component types", () => {
+  it("rejects unknown component types", () => {
     const manager = new HardwareManager(createContext());
     expect(() =>
       manager.configure([
-        { type: "dht22", id: "temperature", pin: 2, temperature: 23.5 },
+        { type: "nope", id: "temperature", pin: 2 },
       ]),
-    ).toThrow(/Unknown component type "dht22"/);
+    ).toThrow(/Unknown component type "nope"/);
   });
 
   it("lists components with id, type and state", () => {
@@ -447,4 +447,89 @@ describe("real avr8js ports", () => {
     expect(context.cpu.data[pinRegister] & (1 << 5)).toBe(0);
     manager.disposeAll();
   });
+});
+describe("Dht22Component", () => {
+  function createRealContext() {
+    const cpu = new avr8js.CPU(new Uint16Array(16));
+    const ports = { B: new avr8js.AVRIOPort(cpu, avr8js.portBConfig) };
+    return {
+      cpu,
+      adc: null,
+      ports,
+      pinToAvr: { "13": { port: "B", pin: 5 } },
+      clockFrequency: 16e6,
+     };
+    }
+
+    // Drives the host start (pull low, release) and decodes the 40-bit reply.
+  function readDht22(temperature, humidity) {
+    const context = createRealContext();
+    const manager = new HardwareManager(context);
+    manager.configure([
+          { type: "dht22", id: "temp", pin: 13, temperature, humidity },
+         ]);
+    manager.initializeAll();
+    const cpu = context.cpu;
+    const { DDR, PIN } = avr8js.portBConfig;
+    const bit = 1 << 5;
+         // Host start: drive the data line low, then release it to input.
+    cpu.writeData(DDR, bit);
+    cpu.writeData(DDR, 0);
+    const base = cpu.cycles;
+         // Decode 40 bits MSB-first, sampling the wire mid-high of each bit.
+    let low = 190;
+    const bytes = [];
+    for (let b = 0; b < 5; b++) {
+      let value = 0;
+      for (let k = 0; k < 8; k++) {
+        cpu.cycles = base + Math.round(16 * (low + 80));
+        while (cpu.nextClockEvent && cpu.nextClockEvent.cycles <= cpu.cycles) {
+          cpu.tick();
+           }
+        const high = (cpu.data[PIN] & bit) !== 0;
+        value = (value << 1) | (high ? 1 : 0);
+        low += 50 + (high ? 70 : 26);
+         }
+      bytes.push(value);
+       }
+    manager.disposeAll();
+    let temp16 = (bytes[2] << 8) | bytes[3];
+    if (temp16 >= 0x8000) temp16 -= 0x10000; // DHT22 temperature is signed
+    const tempValue = temp16 / 100;
+    const humidityValue = ((bytes[0] << 8) | bytes[1]) / 100;
+    const checksum = (bytes[0] + bytes[1] + bytes[2] + bytes[3]) & 0xff;
+    return {
+        temperature: tempValue,
+        humidity: humidityValue,
+        bytes,
+        checksumOk: checksum === bytes[4],
+       };
+     }
+
+  it("decodes a 40-bit DHT22 response into temperature and humidity", () => {
+    const result = readDht22(23.5, 65);
+    expect(result.checksumOk).toBe(true);
+    expect(result.temperature).toBeCloseTo(23.5, 5);
+    expect(result.humidity).toBeCloseTo(65, 5);
+    expect(result.bytes).toHaveLength(5);
+     });
+
+  it("reports a runtime temperature change on the next read", () => {
+    const context = createRealContext();
+    const manager = new HardwareManager(context);
+    manager.configure([
+          { type: "dht22", id: "temp", pin: 13, temperature: 23.5, humidity: 65 },
+         ]);
+    manager.initializeAll();
+    expect(manager.getComponent("temp").getState()).toMatchObject({
+       temperature: 23.5, humidity: 65,
+        });
+    expect(manager.setProperty("temp", "temperature", 30)).toBe(true);
+    expect(manager.getComponent("temp").getState().temperature).toBe(30);
+    manager.disposeAll();
+     });
+
+  it("produces a deterministic response for the same configuration", () => {
+    expect(readDht22(23.5, 65)).toEqual(readDht22(23.5, 65));
+     });
 });

@@ -1,0 +1,8 @@
+# Arduino libraries needed to build this sketch.
+#
+# Git URLs are used (like demo/python/install-from-github) so the build does not
+# depend on an up-to-date Arduino library index. "Adafruit Unified Sensor" is a
+# dependency of the DHT sensor library and is listed explicitly for the same
+# reason.
+https://github.com/adafruit/DHT-sensor-library.git
+https://github.com/adafruit/Adafruit_Sensor.git

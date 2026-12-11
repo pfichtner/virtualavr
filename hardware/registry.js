@@ -2,6 +2,7 @@
 
 const { LedComponent } = require("./led");
 const { ButtonComponent } = require("./button");
+const { Dht22Component } = require("./dht22");
 
 // Maps component type names to their implementations, so new peripherals
 // can be added without touching the core simulator or the manager.
@@ -61,6 +62,7 @@ function createDefaultRegistry() {
   const registry = new ComponentRegistry();
   registry.register("led", LedComponent);
   registry.register("button", ButtonComponent);
+  registry.register("dht22", Dht22Component);
   return registry;
 }
 

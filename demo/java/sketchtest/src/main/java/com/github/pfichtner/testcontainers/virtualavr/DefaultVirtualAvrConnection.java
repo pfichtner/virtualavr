@@ -162,30 +162,30 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 	}
 
 	/**
-	 * @deprecated use {@link PinStates#last()} instead
-	 * @see #pinStates()
-	 * @see PinStates#last()
-	 */
+	* @deprecated use {@link PinStates#last()} instead
+	* @see #pinStates()
+	* @see PinStates#last()
+	*/
 	@Deprecated
 	public Map<String, Object> lastStates() {
 		return pinStates().last();
 	}
 
 	/**
-	 * @deprecated use {@link PinStates#last(String)} instead
-	 * @see #pinStates()
-	 * @see PinStates#last(String)
-	 */
+	* @deprecated use {@link PinStates#last(String)} instead
+	* @see #pinStates()
+	* @see PinStates#last(String)
+	*/
 	@Deprecated
 	public Object lastState(String pin) {
 		return pinStates().last(pin);
 	}
 
 	/**
-	 * @deprecated use {@link PinStates#clear()} instead
-	 * @see #pinStates()
-	 * @see PinStates#clear()
-	 */
+	* @deprecated use {@link PinStates#clear()} instead
+	* @see #pinStates()
+	* @see PinStates#clear()
+	*/
 	@Override
 	@Deprecated
 	public VirtualAvrConnection clearStates() {
@@ -279,11 +279,17 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 		if (isDeprecated(json)) {
 			return;
 		}
+		String type = String.valueOf(json.get("type"));
+		if ("components".equals(type)) {
+			// The components response carries a replyId and "executed", so it
+			// would otherwise be swallowed by the generic reply handling below.
+			callListeners(Components.class, message);
+			return;
+		}
 		if (isResponse(json)) {
 			callListeners(CommandReply.class, message);
 			return;
 		}
-		String type = String.valueOf(json.get("type"));
 		if ("pinState".equals(type)) {
 			callListeners(PinState.class, message);
 		} else if ("serialDebug".equals(type)) {
@@ -361,6 +367,70 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 		return sendAndWaitForReply(new SetPinState(pin, state));
 	}
 
+	/**
+	 * The response to a {@code getComponents} request: the current state of all
+	 * configured hardware components.
+	 */
+	public static class Components {
+
+		private UUID replyId;
+		private List<ComponentState> components;
+
+		public UUID replyId() {
+			return replyId;
+				}
+
+		public List<ComponentState> components() {
+			return components;
+				}
+
+	}
+
+		@SuppressWarnings("unused")
+	private static class GetComponents extends WithReplyId {
+
+		private final String type = "getComponents";
+
+	}
+
+		@SuppressWarnings("unused")
+	private static class SetComponentProperty extends WithReplyId {
+
+		private final String type = "setComponentProperty";
+		private final String id;
+		private final String property;
+		private final Object value;
+
+		private SetComponentProperty(String id, String property, Object value) {
+			this.id = id;
+			this.property = property;
+			this.value = value;
+				}
+
+	}
+
+	public List<ComponentState> getComponents() {
+		GetComponents message = new GetComponents();
+		CompletableFuture<Components> future = new CompletableFuture<>();
+		VirtualAvrConnection.Listener<Components> listener = components -> {
+			if (Objects.equals(message.replyId(), components.replyId())) {
+				future.complete(components);
+					}
+				};
+		addListener(Components.class, listener);
+		future.whenComplete((__c, __t) -> removeListener(Components.class, listener));
+		try {
+			send(gson.toJson(message));
+				} catch (Exception ex) {
+			future.completeExceptionally(ex);
+				}
+		return future.join().components();
+		}
+
+	public VirtualAvrConnection setComponentProperty(String id, String property, Object value) {
+		return sendAndWaitForReply(new SetComponentProperty(id, property, value));
+		}
+
 	@SuppressWarnings("unused")
 	private static class SetPinReportMode extends WithReplyId {
 
@@ -435,11 +505,11 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 	}
 
 	/**
-	 * Keeps trying to reconnect to the (restarted) simulation until the connection
-	 * is re-established or {@link #close()} was called. This is a crash-recovery
-	 * safety net; note that WATCH reloads happen in place and do not drop the
-	 * connection at all.
-	 */
+	* Keeps trying to reconnect to the (restarted) simulation until the connection
+	* is re-established or {@link #close()} was called. This is a crash-recovery
+	* safety net; note that WATCH reloads happen in place and do not drop the
+	* connection at all.
+	*/
 	private void scheduleReconnect() {
 		if (!reconnecting.compareAndSet(false, true)) {
 			return;
