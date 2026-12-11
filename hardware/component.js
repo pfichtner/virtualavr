@@ -34,6 +34,7 @@ class HardwareComponent {
     this.type = config.type;
     this.context = context;
     this._stateListeners = [];
+    this._eventListeners = new Map();
   }
 
   initialize() {}
@@ -64,6 +65,38 @@ class HardwareComponent {
       listener(this.id, state);
     }
   }
+
+   // Register a listener for a named event (e.g. an LED's "on"/"off"/"toggle").
+   // Invoked with the event's current value right away (like pinMode publishes
+   // the current pin state), so a late subscriber learns a state it would
+   // otherwise miss, then on every occurrence.
+  on(event, listener) {
+    const listeners = this._eventListeners.get(event);
+    if (listeners) {
+      listeners.push(listener);
+     } else {
+      this._eventListeners.set(event, [listener]);
+     }
+    const current = this.currentEventValue(event);
+    if (current !== undefined) {
+      listener(this.id, current);
+     }
+   }
+
+   // Current value for a named event, or undefined when the event reports
+   // nothing yet (the base class has none; subclasses override it).
+  currentEventValue() {
+    return undefined;
+   }
+
+   _emitEvent(event, value) {
+    const listeners = this._eventListeners.get(event);
+    if (listeners) {
+      for (const listener of listeners) {
+       listener(this.id, value);
+      }
+     }
+   }
 
   _resolvePin(pinName) {
     const mapping = this.context.pinToAvr[pinName];

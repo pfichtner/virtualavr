@@ -67,6 +67,8 @@ class LedComponent extends HardwareComponent {
       }
       if (notify) {
         this._notifyStateChanged();
+        this._emitEvent("toggle", this.getState());
+        this._emitEvent(on ? "on" : "off", this.getState());
       }
     }
   }
@@ -106,6 +108,22 @@ class LedComponent extends HardwareComponent {
       brightness: this._brightness,
       state: pinStateName(this._pinState),
     };
+  }
+
+   // An LED advertises "on", "off" and "toggle" events. Registration
+   // reports the current on/off state right away (like pinMode for pins) so a
+   // late subscriber learns a state it would otherwise miss.
+  currentEventValue(event) {
+    switch (event) {
+      case "on":
+        return this._on ? this.getState() : undefined;
+      case "off":
+        return this._on ? undefined : this.getState();
+      case "toggle":
+        return this.getState();
+      default:
+        return undefined;
+   }
   }
 
   dispose() {

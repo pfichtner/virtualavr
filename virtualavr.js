@@ -275,9 +275,6 @@ const runCode = async (hexContent, portCallback) => {
     pinToAvr,
     clockFrequency,
   });
-  hardwareManager.onComponentState((id, state) => {
-    portCallback({ type: "componentState", id, state });
-  });
   hardwareManager.configure(parseComponentsConfig());
   hardwareManager.initializeAll();
 
@@ -486,7 +483,37 @@ function processMessage(msg, callbackPinState) {
       callbackPinState({ ...msg, executed: true });
     }
     return;
-  }
+    } else if (msg.type === "listenComponent") {
+     // Register a listener for a component's named event (e.g. an
+     // led's "on"/"off"/"toggle"); like pinMode it reports the
+     // current value right away, then on every occurrence.
+    let error = null;
+    if (!hardwareManager) {
+      error = "No hardware components are configured";
+     } else {
+      try {
+        hardwareManager.onComponentEvent(
+          msg.id,
+          msg.event || "toggle",
+             (id, state) =>
+              callbackPinState({ type: "componentState", id, state }),
+            );
+      } catch (e) {
+          error = e.message;
+           }
+     }
+    if (error) {
+      callbackPinState({
+        type: "error",
+        id: msg.id,
+        message: error,
+             ...(msg.replyId ? { replyId: msg.replyId, executed: false } : {}),
+          });
+     } else if (msg.replyId) {
+      callbackPinState({ ...msg, executed: true });
+     }
+    return;
+    }
   if (msg.replyId) {
     callbackPinState({ ...msg, executed: true });
   }

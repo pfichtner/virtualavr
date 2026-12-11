@@ -207,6 +207,37 @@ describe("LedComponent", () => {
     expect(led.getState()).toMatchObject({ on: false, brightness: 0 });
     expect(events).toHaveLength(2);
   });
+  it("reports the current value to a newly registered event, then on change", () => {
+    // Registering an event reports the current state right away (like
+    // pinMode publishes the current pin state), so a late subscriber learns
+    // a state that never changes afterwards.
+    const { context, manager } = setupLed();
+    const seen = [];
+    manager.onComponentEvent("led1", "toggle", (id, state) =>
+      seen.push({ id, state }),
+    );
+    // LED is off at rest: the registration already reported that.
+    expect(seen).toEqual([
+      { id: "led1", state: expect.objectContaining({ on: false }) },
+    ]);
+
+    context.ports.B.driveOutput(5, true);
+    expect(seen).toHaveLength(2);
+    expect(seen[1].state).toMatchObject({ on: true });
+
+    context.ports.B.driveOutput(5, false);
+    expect(seen).toHaveLength(3);
+    expect(seen[2].state).toMatchObject({ on: false });
+   });
+
+  it("throws when listening for an unknown component", () => {
+    const manager = new HardwareManager(createContext());
+    manager.configure([{ type: "led", id: "led1", pin: 13 }]);
+    expect(() =>
+      manager.onComponentEvent("nope", "on", () => {}),
+    ).toThrow(/Unknown component "nope"/);
+   });
+
 
   it("supports active-low wiring", () => {
     const { context, led } = setupLed({ activeLow: true });

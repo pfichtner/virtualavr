@@ -23,6 +23,18 @@ class HardwareManager {
     this._stateListeners.push(listener);
   }
 
+    // Register a listener for a named component event (e.g. an led's "on",
+    // "off" or "toggle"). The listener is invoked with the current value
+    // right away (like pinMode publishes the current pin state), then on
+    // every occurrence.
+  onComponentEvent(id, event, listener) {
+    const component = this._components.get(id);
+    if (!component) {
+      throw new Error(`Unknown component "${id}"`);
+     }
+    return component.on(event, listener);
+   }
+
   configure(configs) {
     if (configs === undefined || configs === null) {
       return;

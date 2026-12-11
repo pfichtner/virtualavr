@@ -16,7 +16,9 @@ import uuid
 # Diagram wiring (test-artifacts/wokwi-zip/project.zip):
 #   uno:12 -> led1 (red), uno:11 -> led2 (yellow), uno:10 -> led3 (green)
 # No component configuration is passed to the container: the entrypoint
-# derives the LEDs from diagram.json and the test only queries their state.
+# derives the LEDs from diagram.json. The test registers a listener for
+# each LED's "on"/"off" component event over the WebSocket (the same
+# mechanism the simulator uses for pin changes) instead of polling.
 
 # Constants used in the test
 REF_PIN = "A0"
@@ -167,47 +169,37 @@ def set_pin_state(ws, pin, state):
     wait_for_reply(ws, reply_id)
 
 
-def get_component_states(listener, timeout=20):
+def wait_for_led_state(listener, led_id, expected_on, timeout=20):
     """
-    Query the simulator for the current hardware component states.
+    Register a listener for the LED's "on"/"off" component event and
+    wait until it reports the expected state.
 
-    Polling (instead of only listening for componentState notifications) is
-    required for correctness: notifications fire only on change, but an LED
-    can already be in its expected state before the test connects (the
-    sketch boots with analog inputs at 0, i.e. green on) and never change.
+    Registering reports the LED's current state right away (like pinMode
+    publishes the current pin state), so this also matches when the LED is
+    already in the expected state and never changes afterwards. The expected
+    state picks the event: "on" reports the current state plus every
+    on-transition, "off" does the same for off.
     """
-    reply_id = send_ws_message(listener, {"type": "getComponents"})
+    event = "on" if expected_on else "off"
+    reply_id = send_ws_message(
+        listener,
+        {"type": "listenComponent", "id": led_id, "event": event},
+    )
+    wait_for_reply(listener, reply_id)
+
+    last = None
     start_time = time.time()
     while time.time() - start_time < timeout:
         for msg in listener.get_all_messages():
-            if (
-                msg.get("type") == "components"
-                and msg.get("replyId") == reply_id
-                and msg.get("executed")
-            ):
-                return {c["id"]: c["state"] for c in msg.get("components", [])}
+            if msg.get("type") != "componentState" or msg.get("id") != led_id:
+                continue
+            last = msg.get("state", {})
+            if last.get("on") == expected_on:
+                return last
         time.sleep(0.05)
-    pytest.fail(f"No components reply received within {timeout} seconds.")
-
-
-def wait_for_led_state(listener, led_id, expected_on, timeout=20):
-    """
-    Wait until the simulated LED component reports the expected on/off state.
-    """
-    start_time = time.time()
-    states = {}
-    while time.time() - start_time < timeout:
-        states = get_component_states(listener, timeout=5)
-        if led_id not in states:
-            pytest.fail(
-                f"LED component {led_id} not found in simulator components: {sorted(states)}"
-            )
-        if states[led_id].get("on") == expected_on:
-            return states[led_id]
-        time.sleep(0.1)
     pytest.fail(
-        f"LED {led_id} did not reach on={expected_on} within {timeout} seconds; "
-        f"last component states: {states}"
+        f"LED {led_id} did not report on={expected_on} within {timeout} seconds; "
+        f"last component state: {last}"
     )
 
 

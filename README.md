@@ -65,7 +65,7 @@ The screencast is not uptodate!!!
 - Changes when listening for analog pin state changes ```{ 'type': 'pinState', 'pin': 'A0', 'state': 42 }```
 - When data is received via serial line and serial debug is enabled ```{ 'type': 'serialDebug', 'direction': 'RX', 'bytes': (bytes received) }```
 - When data is send via serial line and serial debug is enabled ```{ 'type': 'serialDebug', 'direction': 'TX', 'bytes': (bytes send) }```
-- Component state changes ```{ 'type': 'componentState', 'id': 'led1', 'state': { 'pin': '13', 'on': true, 'brightness': 255 } }```
+- Component state changes, broadcast only for components that registered a listener with `listenComponent` ```{ 'type': 'componentState', 'id': 'led1', 'state': { 'pin': '13', 'on': true, 'brightness': 255 } }```
 - Reply to a getComponents request ```{ 'type': 'components', 'components': [ { 'id': 'led1', 'type': 'led', 'state': { ... } } ] }```
 - All messages have a "cpuTime" attribute that contains the seconds (floating point number) the microcontroller cpu is running. 
 - Messages to virtualavr which include a "replyId" are replied by virtualavr after they have been processed. The reply message  is the original message send to virtualavr complemented by an "executed" attribute that is "true". So clients know when their async message has been processed, e.g. when a pin state/value was changed actually. 
@@ -78,6 +78,7 @@ The screencast is not uptodate!!!
 - Enable/disable serial debug ```{ "type": "serialDebug", "state": true|false }```
 - List the configured hardware components and their current state ```{ "type": "getComponents" }``` (see [Hardware components](#hardware-components))
 - Change a hardware component property, e.g. press a button ```{ "type": "setComponentProperty", "id": "button1", "property": "pressed", "value": true }```
+- Register a listener for a hardware component's named event (e.g. an led's `on`/`off`/`toggle`) ```{ "type": "listenComponent", "id": "led1", "event": "on" }``` — reports the current value right away, then on every occurrence (like `pinMode` publishes the current pin state; default event is `toggle`)
 - Any message that has an "replyId" gets replied by virtualavr (see [Sent by virtualavr](#sent-by-virtualavr))
 
 # Hardware components
@@ -92,10 +93,10 @@ Invalid configurations (unknown type, unknown pin, duplicate id, missing pin) fa
 Wokwi circuits: if the sketch is a Wokwi export (a `.zip` containing `diagram.json`) or a `diagram.json` sits next to the sketch file, the entrypoint derives the components from the diagram automatically (currently `wokwi-led` parts wired to Uno pins become `led` components) — no `HARDWARE_COMPONENTS` needed. A diagram always takes precedence over `HARDWARE_COMPONENTS`/`COMPONENTS_FILE`, and an invalid diagram fails container startup.
 
 Supported component types:
-- `led`: `{ "type": "led", "id": "led1", "pin": 13, "activeLow": false }` — reports `on` and PWM `brightness` (0-255) in its state and notifies `componentState` on change.
+- `led`: `{ "type": "led", "id": "led1", "pin": 13, "activeLow": false }` — reports `on` and PWM `brightness` (0-255) in its state and advertises `on`/`off`/`toggle` events (broadcast as `componentState` once a listener is registered).
 - `button`: `{ "type": "button", "id": "button1", "pin": 7, "activeLow": true }` — `activeLow` defaults to `true` (line rests high, e.g. `INPUT_PULLUP`, and is pulled low while pressed); press/release it with `setComponentProperty` (`pressed`).
 
-Component state can be queried with `{ "type": "getComponents" }` (replied as `{ "type": "components", "components": [...] }`) and pushed on change as `{ "type": "componentState", "id": ..., "state": ... }`. Requesting an unknown component or property is answered with `{ "type": "error", "message": ... }`.
+Component state can be queried with `{ "type": "getComponents" }` (replied as `{ "type": "components", "components": [...] }`) and pushed on change as `{ "type": "componentState", "id": ..., "state": ... }` — but only after a listener is registered with `listenComponent` (which also reports the current value right away, like `pinMode`, so a late subscriber does not miss a state that never changes afterwards). Requesting an unknown component or event is answered with `{ "type": "error", "message": ... }`.
 
 # Serial connection modes
 virtualavr can expose the simulated serial port in two ways:
