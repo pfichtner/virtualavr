@@ -374,14 +374,9 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 	 * The response to a {@code getComponents} request: the current state of all
 	 * configured hardware components.
 	 */
-	public static class Components {
+	public static class Components extends WithReplyId {
 
-		private UUID replyId;
 		private List<ComponentState> components;
-
-		public UUID replyId() {
-			return replyId;
-		}
 
 		public List<ComponentState> components() {
 			return components;
