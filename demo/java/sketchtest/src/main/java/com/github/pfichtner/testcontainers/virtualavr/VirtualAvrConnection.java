@@ -121,11 +121,7 @@ public interface VirtualAvrConnection extends AutoCloseable {
 
 	public static class CommandReply {
 
-		private final UUID replyId;
-
-		public CommandReply(UUID replyId) {
-			this.replyId = replyId;
-		}
+		private UUID replyId;
 
 		public UUID replyId() {
 			return replyId;
