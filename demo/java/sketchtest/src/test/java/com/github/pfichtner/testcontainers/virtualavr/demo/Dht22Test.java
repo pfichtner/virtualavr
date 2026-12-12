@@ -92,6 +92,7 @@ class Dht22Test {
 	private static void assertPrintedReading(double temperature, double humidity) {
 		double[] reading = lastReading(printed.toString(UTF_8));
 		assertSoftly(s -> {
+			s.assertThat(reading).isNotNull();
 			s.assertThat(reading[0]).isCloseTo(humidity, offset(0.01));
 			s.assertThat(reading[1]).isCloseTo(temperature, offset(0.01));
 		});
