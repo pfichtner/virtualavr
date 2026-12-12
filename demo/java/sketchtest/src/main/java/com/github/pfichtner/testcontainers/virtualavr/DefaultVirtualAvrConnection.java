@@ -18,7 +18,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BinaryOperator;
-import java.util.function.Function;
 
 import org.java_websocket.client.WebSocketClient;
 import org.java_websocket.handshake.ServerHandshake;
@@ -106,13 +105,12 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 	private static final long RECONNECT_INTERVAL_MILLIS = 1000;
 
 	private VirtualAvrConnection sendAndWaitForReply(WithReplyId messageToSend) {
-		sendAndWaitForReplyAsync(messageToSend, CommandReply.class, CommandReply::replyId).join();
+		sendAndWaitForReplyAsync(messageToSend).join();
 		return this;
 	}
 
-	private <T> CompletableFuture<T> sendAndWaitForReplyAsync(WithReplyId message, Class<T> type,
-			Function<T, UUID> replyIdOf) {
-		CompletableFuture<T> future = createReplyFuture(message, type, replyIdOf);
+	private <T> CompletableFuture<CommandReply> sendAndWaitForReplyAsync(WithReplyId message) {
+		CompletableFuture<CommandReply> future = createReplyFuture(message);
 		pendingReplies.add(future);
 		future.whenComplete((__r, __t) -> pendingReplies.remove(future));
 		try {
@@ -123,16 +121,15 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 		return future;
 	}
 
-	private <T> CompletableFuture<T> createReplyFuture(WithReplyId message, Class<T> type,
-			Function<T, UUID> replyIdOf) {
-		CompletableFuture<T> future = new CompletableFuture<>();
-		VirtualAvrConnection.Listener<T> listener = r -> {
-			if (Objects.equals(message.replyId(), replyIdOf.apply(r))) {
+	private CompletableFuture<CommandReply> createReplyFuture(WithReplyId message) {
+		CompletableFuture<CommandReply> future = new CompletableFuture<>();
+		VirtualAvrConnection.Listener<CommandReply> listener = r -> {
+			if (Objects.equals(message.replyId(), r.replyId())) {
 				future.complete(r);
 			}
 		};
-		addListener(type, listener);
-		future.whenComplete((__r, __t) -> removeListener(type, listener));
+		addCommandReplyListener(listener);
+		future.whenComplete((__r, __t) -> removeCommandReplyListener(listener));
 		return future;
 	}
 
@@ -283,12 +280,6 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 			return;
 		}
 		String type = String.valueOf(json.get("type"));
-		if ("components".equals(type)) {
-			// The components response carries a replyId and "executed", so it
-			// would otherwise be swallowed by the generic reply handling below.
-			callListeners(Components.class, message);
-			return;
-		}
 		if (isResponse(json)) {
 			callListeners(CommandReply.class, message);
 			return;
@@ -374,13 +365,9 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 	 * The response to a {@code getComponents} request: the current state of all
 	 * configured hardware components.
 	 */
-	public static class Components extends CommandReply {
+	public static class GetComponentsReply extends CommandReply {
 
 		private List<ComponentState> components;
-
-		public List<ComponentState> components() {
-			return components;
-		}
 
 	}
 
@@ -408,8 +395,7 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 	}
 
 	public List<ComponentState> getComponents() {
-		return sendAndWaitForReplyAsync(new CommandWithType(), Components.class, Components::replyId).join()
-				.components();
+		return ((GetComponentsReply) sendAndWaitForReplyAsync(new CommandWithType()).join()).components;
 	}
 
 	public VirtualAvrConnection setComponentProperty(String id, String property, Object value) {
