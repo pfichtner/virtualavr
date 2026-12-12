@@ -18,6 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BinaryOperator;
+import java.util.function.Function;
 
 import org.java_websocket.client.WebSocketClient;
 import org.java_websocket.handshake.ServerHandshake;
@@ -97,7 +98,7 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 	private final Map<Class<?>, List<VirtualAvrConnection.Listener<?>>> listeners = new ConcurrentHashMap<>();
 	private final DefaultPinStates pinStates = new DefaultPinStates();
 	private final Map<String, PinReportMode> pinReportModes = new ConcurrentHashMap<>();
-	private final List<CompletableFuture<CommandReply>> pendingReplies = new CopyOnWriteArrayList<>();
+	private final List<CompletableFuture<?>> pendingReplies = new CopyOnWriteArrayList<>();
 	private final AtomicBoolean reconnecting = new AtomicBoolean();
 	private volatile boolean closedByUser;
 	private volatile boolean debugSerial;
@@ -105,12 +106,13 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 	private static final long RECONNECT_INTERVAL_MILLIS = 1000;
 
 	private VirtualAvrConnection sendAndWaitForReply(WithReplyId messageToSend) {
-		sendAndWaitForReplyAsync(messageToSend).join();
+		sendAndWaitForReplyAsync(messageToSend, CommandReply.class, CommandReply::replyId).join();
 		return this;
 	}
 
-	private CompletableFuture<CommandReply> sendAndWaitForReplyAsync(WithReplyId message) {
-		CompletableFuture<CommandReply> future = createReplyFuture(message);
+	private <T> CompletableFuture<T> sendAndWaitForReplyAsync(WithReplyId message, Class<T> type,
+			Function<T, UUID> replyIdOf) {
+		CompletableFuture<T> future = createReplyFuture(message, type, replyIdOf);
 		pendingReplies.add(future);
 		future.whenComplete((__r, __t) -> pendingReplies.remove(future));
 		try {
@@ -121,15 +123,16 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 		return future;
 	}
 
-	private CompletableFuture<CommandReply> createReplyFuture(WithReplyId message) {
-		CompletableFuture<CommandReply> future = new CompletableFuture<>();
-		VirtualAvrConnection.Listener<CommandReply> listener = r -> {
-			if (Objects.equals(message.replyId(), r.replyId())) {
+	private <T> CompletableFuture<T> createReplyFuture(WithReplyId message, Class<T> type,
+			Function<T, UUID> replyIdOf) {
+		CompletableFuture<T> future = new CompletableFuture<>();
+		VirtualAvrConnection.Listener<T> listener = r -> {
+			if (Objects.equals(message.replyId(), replyIdOf.apply(r))) {
 				future.complete(r);
 			}
 		};
-		addCommandReplyListener(listener);
-		future.whenComplete((__r, __t) -> removeCommandReplyListener(listener));
+		addListener(type, listener);
+		future.whenComplete((__r, __t) -> removeListener(type, listener));
 		return future;
 	}
 
@@ -279,11 +282,17 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 		if (isDeprecated(json)) {
 			return;
 		}
+		String type = String.valueOf(json.get("type"));
+		if ("components".equals(type)) {
+			// The components response carries a replyId and "executed", so it
+			// would otherwise be swallowed by the generic reply handling below.
+			callListeners(Components.class, message);
+			return;
+		}
 		if (isResponse(json)) {
 			callListeners(CommandReply.class, message);
 			return;
 		}
-		String type = String.valueOf(json.get("type"));
 		if ("pinState".equals(type)) {
 			callListeners(PinState.class, message);
 		} else if ("serialDebug".equals(type)) {
@@ -359,6 +368,52 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 
 	public VirtualAvrConnection pinState(String pin, int state) {
 		return sendAndWaitForReply(new SetPinState(pin, state));
+	}
+
+	/**
+	 * The response to a {@code getComponents} request: the current state of all
+	 * configured hardware components.
+	 */
+	public static class Components extends CommandReply {
+
+		private List<ComponentState> components;
+
+		public List<ComponentState> components() {
+			return components;
+		}
+
+	}
+
+	@SuppressWarnings("unused")
+	private static class CommandWithType extends WithReplyId {
+
+		private final String type = "getComponents";
+
+	}
+
+	@SuppressWarnings("unused")
+	private static class SetComponentProperty extends WithReplyId {
+
+		private final String type = "setComponentProperty";
+		private final String id;
+		private final String property;
+		private final Object value;
+
+		private SetComponentProperty(String id, String property, Object value) {
+			this.id = id;
+			this.property = property;
+			this.value = value;
+		}
+
+	}
+
+	public List<ComponentState> getComponents() {
+		return sendAndWaitForReplyAsync(new CommandWithType(), Components.class, Components::replyId).join()
+				.components();
+	}
+
+	public VirtualAvrConnection setComponentProperty(String id, String property, Object value) {
+		return sendAndWaitForReply(new SetComponentProperty(id, property, value));
 	}
 
 	@SuppressWarnings("unused")
