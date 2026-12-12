@@ -493,10 +493,10 @@ describe("Dht22Component", () => {
       bytes.push(value);
        }
     manager.disposeAll();
-    let temp16 = (bytes[2] << 8) | bytes[3];
-    if (temp16 >= 0x8000) temp16 -= 0x10000; // DHT22 temperature is signed
-    const tempValue = temp16 / 100;
-    const humidityValue = ((bytes[0] << 8) | bytes[1]) / 100;
+    const temp16 = (bytes[2] << 8) | bytes[3];
+    // DHT22 temperature: sign-magnitude in tenths (bit 15 = sign).
+    const tempValue = ((temp16 & 0x7fff) / 10) * (temp16 & 0x8000 ? -1 : 1);
+    const humidityValue = ((bytes[0] << 8) | bytes[1]) / 10;
     const checksum = (bytes[0] + bytes[1] + bytes[2] + bytes[3]) & 0xff;
     return {
         temperature: tempValue,
@@ -512,6 +512,13 @@ describe("Dht22Component", () => {
     expect(result.temperature).toBeCloseTo(23.5, 5);
     expect(result.humidity).toBeCloseTo(65, 5);
     expect(result.bytes).toHaveLength(5);
+     });
+
+  it("decodes a negative temperature (sign-magnitude)", () => {
+    const result = readDht22(-5.5, 40);
+    expect(result.checksumOk).toBe(true);
+    expect(result.temperature).toBeCloseTo(-5.5, 5);
+    expect(result.humidity).toBeCloseTo(40, 5);
      });
 
   it("reports a runtime temperature change on the next read", () => {

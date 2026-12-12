@@ -96,11 +96,12 @@ class Dht22Component extends HardwareComponent {
     }, Math.max(1, Math.round(this._cyclesPerUs * offset)));
   }
 
-   // 5 bytes: humidity int, humidity dec, temperature int, temperature dec,
-   // checksum (sum of the first four, low byte).
+   // 5 bytes: humidity (16-bit, tenths of %), temperature (sign bit +
+   // 15-bit magnitude in tenths of °C), checksum (sum of the first four,
+   // low byte) — the format the Adafruit DHT library decodes for DHT22.
   _payloadBytes() {
-    const humidity = toInt16(Math.round(this._humidity * 100));
-    const temperature = toInt16(Math.round(this._temperature * 100));
+    const humidity = Math.round(this._humidity * 10);
+    const temperature = signMagnitudeTenths(this._temperature);
     const bytes = [
       (humidity >> 8) & 0xff,
       humidity & 0xff,
@@ -154,10 +155,11 @@ class Dht22Component extends HardwareComponent {
   }
 }
 
-// Temperature is a signed value (DHT22 range is -20..50), so wrap to a 16-bit
-// two's-complement integer like the sensor transmits it.
-function toInt16(value) {
-  return ((value % 65536) + 65536) % 65536;
+// DHT22 temperature is transmitted sign-magnitude in tenths of a degree:
+// bit 15 is the sign, bits 0-14 the magnitude (e.g. -5.5 -> 0x8000 | 55).
+function signMagnitudeTenths(temperature) {
+  const magnitude = Math.round(Math.abs(temperature) * 10) & 0x7fff;
+  return temperature < 0 ? magnitude | 0x8000 : magnitude;
 }
 
 module.exports = { Dht22Component };
