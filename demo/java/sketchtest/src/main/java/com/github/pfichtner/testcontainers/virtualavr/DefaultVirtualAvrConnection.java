@@ -385,7 +385,7 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 	}
 
 	@SuppressWarnings("unused")
-	private static class GetComponents extends WithReplyId {
+	private static class CommandWithType extends WithReplyId {
 
 		private final String type = "getComponents";
 
@@ -408,7 +408,8 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 	}
 
 	public List<ComponentState> getComponents() {
-		return sendAndWaitForReplyAsync(new GetComponents(), Components.class, Components::replyId).join().components();
+		return sendAndWaitForReplyAsync(new CommandWithType(), Components.class, Components::replyId).join()
+				.components();
 	}
 
 	public VirtualAvrConnection setComponentProperty(String id, String property, Object value) {
