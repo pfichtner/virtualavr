@@ -3,23 +3,19 @@ package com.github.pfichtner.testcontainers.virtualavr.demo;
 import static com.github.pfichtner.testcontainers.virtualavr.TestcontainerSupport.virtualAvrContainer;
 import static com.github.pfichtner.testcontainers.virtualavr.VirtualAvrConnection.SerialDebug.Direction.TX;
 import static java.lang.Double.parseDouble;
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.time.Duration.ofSeconds;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import static org.assertj.core.data.Offset.offset;
 import static org.awaitility.Awaitility.await;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
@@ -27,6 +23,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import com.github.pfichtner.testcontainers.virtualavr.VirtualAvrContainer;
+import com.github.pfichtner.testcontainers.virtualavr.tests.RxTxListener;
 
 /**
  * Demo: a DHT22 temperature/humidity sensor configured as a virtualavr hardware
@@ -47,12 +44,12 @@ class Dht22Test {
 	private static final Pattern READING = Pattern.compile(
 			"Humidity: (?<humidity>-?[0-9]*\\.?[0-9]+) %\\s+Temperature: (?<temperature>-?[0-9]*\\.?[0-9]+) \\*C");
 
-	private static final ByteArrayOutputStream printed = new ByteArrayOutputStream();
-
 	@Container
 	static VirtualAvrContainer<?> virtualAvrContainer = virtualAvrContainer(property("virtualavr.sketchfile")) //
 			.withUnsafeInstall() //
 			.withHardwareComponents(COMPONENTS);
+	@AutoClose
+	static RxTxListener rxTxListener;
 
 	private static File property(String name) {
 		return Optional.ofNullable(System.getProperty(name)) //
@@ -61,21 +58,8 @@ class Dht22Test {
 	}
 
 	@BeforeAll
-	static void setupAll() {
-		virtualAvrContainer.avr().addSerialDebugListener(o -> {
-			if (o.direction() == TX) {
-				try {
-					printed.write(o.bytes());
-				} catch (IOException e) {
-					throw new UncheckedIOException(e);
-				}
-			}
-		});
-	}
-
-	@BeforeEach
-	void setup() {
-		printed.reset();
+	static void setup() {
+		rxTxListener = new RxTxListener(virtualAvrContainer.avr());
 	}
 
 	@Test
@@ -100,7 +84,7 @@ class Dht22Test {
 
 	private static double[] lastReading() {
 		double[] reading = null;
-		Matcher matcher = READING.matcher(printed.toString(UTF_8));
+		Matcher matcher = READING.matcher(rxTxListener.text(TX));
 		while (matcher.find()) {
 			reading = new double[] { //
 					parseDouble(matcher.group("humidity")), //

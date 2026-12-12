@@ -17,11 +17,7 @@ import static java.util.function.Predicate.isEqual;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
@@ -32,10 +28,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import com.github.pfichtner.testcontainers.virtualavr.SerialConnection;
 import com.github.pfichtner.testcontainers.virtualavr.SerialConnectionAwait;
 import com.github.pfichtner.testcontainers.virtualavr.VirtualAvrConnection;
-import com.github.pfichtner.testcontainers.virtualavr.VirtualAvrConnection.Listener;
 import com.github.pfichtner.testcontainers.virtualavr.VirtualAvrConnection.PinState;
-import com.github.pfichtner.testcontainers.virtualavr.VirtualAvrConnection.SerialDebug;
-import com.github.pfichtner.testcontainers.virtualavr.VirtualAvrConnection.SerialDebug.Direction;
 import com.github.pfichtner.testcontainers.virtualavr.VirtualAvrContainer;
 
 /**
@@ -52,40 +45,6 @@ import com.github.pfichtner.testcontainers.virtualavr.VirtualAvrContainer;
  */
 @Testcontainers
 class VirtualAvrIT {
-
-	private static class RxTxListener implements AutoCloseable {
-
-		private final VirtualAvrConnection avr;
-		private final Map<Direction, ByteArrayOutputStream> serialData = new HashMap<>();
-		private final Listener<SerialDebug> listener = s -> write(outputStream(s.direction()), s.bytes());
-
-		private RxTxListener(VirtualAvrConnection avr) {
-			this.avr = avr;
-			avr.addSerialDebugListener(listener);
-		}
-
-		public String text(Direction direction) {
-			return outputStream(direction).toString();
-		}
-
-		private ByteArrayOutputStream outputStream(Direction direction) {
-			return serialData.computeIfAbsent(direction, __ -> new ByteArrayOutputStream());
-		}
-
-		private static void write(ByteArrayOutputStream outputStream, byte[] bytes) {
-			try {
-				outputStream.write(bytes);
-			} catch (IOException e) {
-				throw new UncheckedIOException(e);
-			}
-		}
-
-		@Override
-		public void close() {
-			avr.removeSerialDebugListener(listener);
-		}
-
-	}
 
 	private static final String INTERNAL_LED = "13";
 	private static final String PWM_PIN = "10";
