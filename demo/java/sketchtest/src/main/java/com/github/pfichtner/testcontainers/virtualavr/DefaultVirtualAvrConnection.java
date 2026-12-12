@@ -18,6 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BinaryOperator;
+import java.util.function.Function;
 
 import org.java_websocket.client.WebSocketClient;
 import org.java_websocket.handshake.ServerHandshake;
@@ -97,7 +98,7 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 	private final Map<Class<?>, List<VirtualAvrConnection.Listener<?>>> listeners = new ConcurrentHashMap<>();
 	private final DefaultPinStates pinStates = new DefaultPinStates();
 	private final Map<String, PinReportMode> pinReportModes = new ConcurrentHashMap<>();
-	private final List<CompletableFuture<CommandReply>> pendingReplies = new CopyOnWriteArrayList<>();
+	private final List<CompletableFuture<?>> pendingReplies = new CopyOnWriteArrayList<>();
 	private final AtomicBoolean reconnecting = new AtomicBoolean();
 	private volatile boolean closedByUser;
 	private volatile boolean debugSerial;
@@ -105,12 +106,13 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 	private static final long RECONNECT_INTERVAL_MILLIS = 1000;
 
 	private VirtualAvrConnection sendAndWaitForReply(WithReplyId messageToSend) {
-		sendAndWaitForReplyAsync(messageToSend).join();
+		sendAndWaitForReplyAsync(messageToSend, CommandReply.class, CommandReply::replyId).join();
 		return this;
 	}
 
-	private CompletableFuture<CommandReply> sendAndWaitForReplyAsync(WithReplyId message) {
-		CompletableFuture<CommandReply> future = createReplyFuture(message);
+	private <T> CompletableFuture<T> sendAndWaitForReplyAsync(WithReplyId message, Class<T> type,
+			Function<T, UUID> replyIdOf) {
+		CompletableFuture<T> future = createReplyFuture(message, type, replyIdOf);
 		pendingReplies.add(future);
 		future.whenComplete((__r, __t) -> pendingReplies.remove(future));
 		try {
@@ -121,15 +123,16 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 		return future;
 	}
 
-	private CompletableFuture<CommandReply> createReplyFuture(WithReplyId message) {
-		CompletableFuture<CommandReply> future = new CompletableFuture<>();
-		VirtualAvrConnection.Listener<CommandReply> listener = r -> {
-			if (Objects.equals(message.replyId(), r.replyId())) {
+	private <T> CompletableFuture<T> createReplyFuture(WithReplyId message, Class<T> type,
+			Function<T, UUID> replyIdOf) {
+		CompletableFuture<T> future = new CompletableFuture<>();
+		VirtualAvrConnection.Listener<T> listener = r -> {
+			if (Objects.equals(message.replyId(), replyIdOf.apply(r))) {
 				future.complete(r);
 			}
 		};
-		addCommandReplyListener(listener);
-		future.whenComplete((__r, __t) -> removeCommandReplyListener(listener));
+		addListener(type, listener);
+		future.whenComplete((__r, __t) -> removeListener(type, listener));
 		return future;
 	}
 
@@ -162,30 +165,30 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 	}
 
 	/**
-	* @deprecated use {@link PinStates#last()} instead
-	* @see #pinStates()
-	* @see PinStates#last()
-	*/
+	 * @deprecated use {@link PinStates#last()} instead
+	 * @see #pinStates()
+	 * @see PinStates#last()
+	 */
 	@Deprecated
 	public Map<String, Object> lastStates() {
 		return pinStates().last();
 	}
 
 	/**
-	* @deprecated use {@link PinStates#last(String)} instead
-	* @see #pinStates()
-	* @see PinStates#last(String)
-	*/
+	 * @deprecated use {@link PinStates#last(String)} instead
+	 * @see #pinStates()
+	 * @see PinStates#last(String)
+	 */
 	@Deprecated
 	public Object lastState(String pin) {
 		return pinStates().last(pin);
 	}
 
 	/**
-	* @deprecated use {@link PinStates#clear()} instead
-	* @see #pinStates()
-	* @see PinStates#clear()
-	*/
+	 * @deprecated use {@link PinStates#clear()} instead
+	 * @see #pinStates()
+	 * @see PinStates#clear()
+	 */
 	@Override
 	@Deprecated
 	public VirtualAvrConnection clearStates() {
@@ -378,22 +381,22 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 
 		public UUID replyId() {
 			return replyId;
-				}
+		}
 
 		public List<ComponentState> components() {
 			return components;
-				}
+		}
 
 	}
 
-		@SuppressWarnings("unused")
+	@SuppressWarnings("unused")
 	private static class GetComponents extends WithReplyId {
 
 		private final String type = "getComponents";
 
 	}
 
-		@SuppressWarnings("unused")
+	@SuppressWarnings("unused")
 	private static class SetComponentProperty extends WithReplyId {
 
 		private final String type = "setComponentProperty";
@@ -405,31 +408,17 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 			this.id = id;
 			this.property = property;
 			this.value = value;
-				}
+		}
 
 	}
 
 	public List<ComponentState> getComponents() {
-		GetComponents message = new GetComponents();
-		CompletableFuture<Components> future = new CompletableFuture<>();
-		VirtualAvrConnection.Listener<Components> listener = components -> {
-			if (Objects.equals(message.replyId(), components.replyId())) {
-				future.complete(components);
-					}
-				};
-		addListener(Components.class, listener);
-		future.whenComplete((__c, __t) -> removeListener(Components.class, listener));
-		try {
-			send(gson.toJson(message));
-				} catch (Exception ex) {
-			future.completeExceptionally(ex);
-				}
-		return future.join().components();
-		}
+		return sendAndWaitForReplyAsync(new GetComponents(), Components.class, Components::replyId).join().components();
+	}
 
 	public VirtualAvrConnection setComponentProperty(String id, String property, Object value) {
 		return sendAndWaitForReply(new SetComponentProperty(id, property, value));
-		}
+	}
 
 	@SuppressWarnings("unused")
 	private static class SetPinReportMode extends WithReplyId {
@@ -505,11 +494,11 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 	}
 
 	/**
-	* Keeps trying to reconnect to the (restarted) simulation until the connection
-	* is re-established or {@link #close()} was called. This is a crash-recovery
-	* safety net; note that WATCH reloads happen in place and do not drop the
-	* connection at all.
-	*/
+	 * Keeps trying to reconnect to the (restarted) simulation until the connection
+	 * is re-established or {@link #close()} was called. This is a crash-recovery
+	 * safety net; note that WATCH reloads happen in place and do not drop the
+	 * connection at all.
+	 */
 	private void scheduleReconnect() {
 		if (!reconnecting.compareAndSet(false, true)) {
 			return;
