@@ -5,6 +5,7 @@ import static com.github.pfichtner.testcontainers.virtualavr.VirtualAvrConnectio
 import static java.lang.Double.parseDouble;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.time.Duration.ofSeconds;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import static org.assertj.core.data.Offset.offset;
 import static org.awaitility.Awaitility.await;
@@ -85,22 +86,21 @@ class Dht22Test {
 	@Test
 	void theArduinoPrintsTheTemperatureChangedAtRuntime() {
 		virtualAvrContainer.avr().setComponentProperty("sensor", "temperature", 30.0);
-		// The sketch needs a read cycle (2 s) to pick up the new value.
 		await().atMost(ofSeconds(30)).untilAsserted(() -> assertPrintedReading(30.0, 65.0));
 	}
 
 	private static void assertPrintedReading(double temperature, double humidity) {
-		double[] reading = lastReading(printed.toString(UTF_8));
+		double[] reading = lastReading();
+		assertThat(reading).isNotNull();
 		assertSoftly(s -> {
-			s.assertThat(reading).isNotNull();
 			s.assertThat(reading[0]).isCloseTo(humidity, offset(0.01));
 			s.assertThat(reading[1]).isCloseTo(temperature, offset(0.01));
 		});
 	}
 
-	private static double[] lastReading(String output) {
+	private static double[] lastReading() {
 		double[] reading = null;
-		Matcher matcher = READING.matcher(output);
+		Matcher matcher = READING.matcher(printed.toString(UTF_8));
 		while (matcher.find()) {
 			reading = new double[] { //
 					parseDouble(matcher.group("humidity")), //
