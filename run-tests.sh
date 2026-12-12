@@ -31,9 +31,15 @@ mvn -B -DTESTCONTAINERS_HUB_IMAGE_NAME_PREFIX=localhost \
     -Dvirtualavr.sketchfile=../../../test-artifacts/ino-file/noiselevelindicator/noiselevelindicator.ino \
     '-Dtest=com.github.pfichtner.testcontainers.virtualavr.demo.NoiseLevelIndicatorTest' verify --file demo/java/sketchtest/pom.xml
 
+echo "Running Java demo (dht22 component)..."
+mvn -B -DTESTCONTAINERS_HUB_IMAGE_NAME_PREFIX=localhost \
+      -Dvirtualavr.docker.tag=$DOCKER_IMAGE_TAG \
+      -Dvirtualavr.sketchfile=../../../test-artifacts/ino-file/dht22/dht22.ino \
+      '-Dtest=com.github.pfichtner.testcontainers.virtualavr.demo.Dht22Test' verify --file demo/java/sketchtest/pom.xml
+
 if [ "$SKIP_PIP_INSTALL" != "true" ]; then
 	python -m pip install --upgrade pip
-	pip install -r demo/python/noise_indicator_light_test/requirements.txt -r demo/python/neo_pixels_test/requirements.txt -r demo/python/websocket_auth_test/requirements.txt -r tests/watch-reload/requirements.txt
+	pip install -r demo/python/noise_indicator_light_test/requirements.txt -r demo/python/wokwi-zip/requirements.txt -r demo/python/neo_pixels_test/requirements.txt -r demo/python/websocket_auth_test/requirements.txt -r demo/python/dht22_test/requirements.txt -r tests/watch-reload/requirements.txt
 fi
 
 echo "Running Python tests (ino-file)..."
@@ -48,9 +54,9 @@ pytest demo/python/noise_indicator_light_test -v --junit-xml=demo/python/symlink
 echo "Running Python tests (hex-file)..."
 export SKETCH_FILE=test-artifacts/hex-file/noiselevelindicator.ino.hex 
 pytest demo/python/noise_indicator_light_test -v --junit-xml=demo/python/hex-file/test-results/pytest.xml
-echo "Running Python tests (wokwi-zip)..."
+echo "Running Python tests (wokwi-zip, LED component states from diagram.json)..."
 export SKETCH_FILE=test-artifacts/wokwi-zip/project.zip
-pytest demo/python/noise_indicator_light_test -v --junit-xml=demo/python/wokwi-zip/test-results/pytest.xml
+pytest demo/python/wokwi-zip -v --junit-xml=demo/python/wokwi-zip/test-results/pytest.xml
 
 echo "Running Python tests (install from github)..."
 export SKETCH_FILE=test-artifacts/dl-from-github/TestNeoPixel
@@ -59,6 +65,11 @@ pytest demo/python/neo_pixels_test -v --junit-xml=demo/python/install-from-githu
 echo "Running Python tests (websocket auth)..."
 export SKETCH_FILE=test-artifacts/ino-file/noiselevelindicator/noiselevelindicator.ino
 pytest demo/python/websocket_auth_test -v --junit-xml=demo/python/websocket-auth/test-results/pytest.xml
+
+echo "Running Python tests (dht22 component)..."
+mkdir -p demo/python/dht22-test/test-results
+export SKETCH_FILE=test-artifacts/ino-file/dht22/dht22.ino
+pytest demo/python/dht22_test -v --junit-xml=demo/python/dht22-test/test-results/pytest.xml
 
 echo "Running watch/reload integration tests..."
 pytest tests/watch-reload -v --junit-xml=tests/watch-reload/test-results/pytest.xml

@@ -5,6 +5,7 @@ const avr8js = require("avr8js");
 const intelhex = require("intel-hex");
 
 const ws = require("ws");
+const { HardwareManager, parseComponentsConfig } = require("./hardware");
 
 const PUBLISH_MILLIS = Number(process.env.PUBLISH_MILLIS) || 250;
 const BATCH_MILLIS = Number(process.env.BATCH_MILLIS) || 0;
@@ -29,6 +30,9 @@ output.on("error", (error) =>
 const messageQueue = [];
 let cpu;
 let adc;
+// Hardware components of the current firmware run (see hardware/). Null
+// when no components are configured, which is the default.
+let hardwareManager = null;
 const ports = {};
 const listeningModes = {};
 const activeAnalogListeners = new Set();
@@ -256,6 +260,24 @@ const runCode = async (hexContent, portCallback) => {
     : new avr8js.EEPROMMemoryBackend(eepromSize);
   new avr8js.AVREEPROM(cpu, eepromBackend, avr8js.eepromConfig);
 
+  // Hardware peripherals (hardware/): (re)created for every run like the
+  // ports above, since they are bound to this run's CPU. With no
+  // HARDWARE_COMPONENTS/COMPONENTS_FILE configured this stays empty and
+  // simulator behaviour is unchanged.
+  if (hardwareManager) {
+    hardwareManager.disposeAll();
+    hardwareManager = null;
+  }
+  hardwareManager = new HardwareManager({
+    cpu,
+    adc,
+    ports,
+    pinToAvr,
+    clockFrequency,
+  });
+  hardwareManager.configure(parseComponentsConfig());
+  hardwareManager.initializeAll();
+
   let syncStartTime = performance.now();
   let syncStartCycles = cpu.cycles;
   let lastRealtimeCheck = syncStartTime;
@@ -308,6 +330,10 @@ const runCode = async (hexContent, portCallback) => {
       console.error(e);
     }
 
+    if (hardwareManager) {
+      hardwareManager.tick();
+    }
+
     const now = new Date();
     if (now - lastPublish > PUBLISH_MILLIS) {
       lastPublish = now;
@@ -352,6 +378,10 @@ const runCode = async (hexContent, portCallback) => {
         portStates[idx + PIN_HIGH_CYCLES_OFFSET] = 0;
       }
     }
+  }
+  if (hardwareManager) {
+    hardwareManager.disposeAll();
+    hardwareManager = null;
   }
   flushTx();
 };
@@ -418,7 +448,72 @@ function processMessage(msg, callbackPinState) {
     }
   } else if (msg.type === "serialDebug") {
     serialDebug = msg.state;
-  }
+  } else if (msg.type === "getComponents") {
+    callbackPinState({
+      type: "components",
+      components: hardwareManager ? hardwareManager.listComponents() : [],
+      ...(msg.replyId ? { replyId: msg.replyId, executed: true } : {}),
+    });
+    return;
+  } else if (msg.type === "setComponentProperty") {
+    let error = null;
+    let executed = false;
+    if (!hardwareManager) {
+      error = "No hardware components are configured";
+    } else {
+      try {
+        executed =
+          hardwareManager.setProperty(msg.id, msg.property, msg.value) !==
+          false;
+        if (!executed) {
+          error = `Component "${msg.id}" does not support property "${msg.property}"`;
+        }
+      } catch (e) {
+        error = e.message;
+      }
+    }
+    if (error) {
+      callbackPinState({
+        type: "error",
+        id: msg.id,
+        message: error,
+        ...(msg.replyId ? { replyId: msg.replyId, executed: false } : {}),
+      });
+    } else if (msg.replyId) {
+      callbackPinState({ ...msg, executed: true });
+    }
+    return;
+    } else if (msg.type === "listenComponent") {
+     // Register a listener for a component's named event (e.g. an
+     // led's "on"/"off"/"toggle"); like pinMode it reports the
+     // current value right away, then on every occurrence.
+    let error = null;
+    if (!hardwareManager) {
+      error = "No hardware components are configured";
+     } else {
+      try {
+        hardwareManager.onComponentEvent(
+          msg.id,
+          msg.event || "toggle",
+             (id, state) =>
+              callbackPinState({ type: "componentState", id, state }),
+            );
+      } catch (e) {
+          error = e.message;
+           }
+     }
+    if (error) {
+      callbackPinState({
+        type: "error",
+        id: msg.id,
+        message: error,
+             ...(msg.replyId ? { replyId: msg.replyId, executed: false } : {}),
+          });
+     } else if (msg.replyId) {
+      callbackPinState({ ...msg, executed: true });
+     }
+    return;
+    }
   if (msg.replyId) {
     callbackPinState({ ...msg, executed: true });
   }

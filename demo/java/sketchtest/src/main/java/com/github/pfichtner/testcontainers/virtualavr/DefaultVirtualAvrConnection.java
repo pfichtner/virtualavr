@@ -97,7 +97,7 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 	private final Map<Class<?>, List<VirtualAvrConnection.Listener<?>>> listeners = new ConcurrentHashMap<>();
 	private final DefaultPinStates pinStates = new DefaultPinStates();
 	private final Map<String, PinReportMode> pinReportModes = new ConcurrentHashMap<>();
-	private final List<CompletableFuture<CommandReply>> pendingReplies = new CopyOnWriteArrayList<>();
+	private final List<CompletableFuture<?>> pendingReplies = new CopyOnWriteArrayList<>();
 	private final AtomicBoolean reconnecting = new AtomicBoolean();
 	private volatile boolean closedByUser;
 	private volatile boolean debugSerial;
@@ -109,7 +109,7 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 		return this;
 	}
 
-	private CompletableFuture<CommandReply> sendAndWaitForReplyAsync(WithReplyId message) {
+	private <T> CompletableFuture<CommandReply> sendAndWaitForReplyAsync(WithReplyId message) {
 		CompletableFuture<CommandReply> future = createReplyFuture(message);
 		pendingReplies.add(future);
 		future.whenComplete((__r, __t) -> pendingReplies.remove(future));
@@ -279,11 +279,11 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 		if (isDeprecated(json)) {
 			return;
 		}
+		String type = String.valueOf(json.get("type"));
 		if (isResponse(json)) {
 			callListeners(CommandReply.class, message);
 			return;
 		}
-		String type = String.valueOf(json.get("type"));
 		if ("pinState".equals(type)) {
 			callListeners(PinState.class, message);
 		} else if ("serialDebug".equals(type)) {
@@ -359,6 +359,26 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 
 	public VirtualAvrConnection pinState(String pin, int state) {
 		return sendAndWaitForReply(new SetPinState(pin, state));
+	}
+
+	@SuppressWarnings("unused")
+	private static class SetComponentProperty extends WithReplyId {
+
+		private final String type = "setComponentProperty";
+		private final String id;
+		private final String property;
+		private final Object value;
+
+		private SetComponentProperty(String id, String property, Object value) {
+			this.id = id;
+			this.property = property;
+			this.value = value;
+		}
+
+	}
+
+	public VirtualAvrConnection setComponentProperty(String id, String property, Object value) {
+		return sendAndWaitForReply(new SetComponentProperty(id, property, value));
 	}
 
 	@SuppressWarnings("unused")

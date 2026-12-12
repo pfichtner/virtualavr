@@ -93,8 +93,41 @@ get_file_mtime() {
 }
 
 # ------------------------------------------------------------
+# Hardware components from diagram.json
+# ------------------------------------------------------------
+
+# If the sketch carries a Wokwi diagram.json (inside a .zip FILENAME or next
+# to a plain sketch file), derive the hardware components from it. The
+# diagram always wins: any HARDWARE_COMPONENTS/COMPONENTS_FILE from the
+# environment is discarded. An invalid diagram fails startup instead of
+# silently simulating without components. No file is written: the converted
+# JSON is exported straight into HARDWARE_COMPONENTS for the simulator.
+apply_diagram_components() {
+    local diagram_file="$(dirname "/sketch/$FILENAME")/diagram.json"
+    local components_json=""
+
+    if [[ "$FILENAME" == *.zip ]]; then
+        # A sketch zip without a diagram simply configures no components.
+        if unzip -l "/sketch/$FILENAME" | grep -q " diagram.json$"; then
+            echo "Deriving hardware components from diagram.json in $FILENAME..." >&2
+            components_json="$(unzip -p "/sketch/$FILENAME" diagram.json | node /app/hardware/diagram.js)" || exit 1
+        fi
+    elif [[ -f "$diagram_file" ]]; then
+        echo "Deriving hardware components from $diagram_file..." >&2
+        components_json="$(node /app/hardware/diagram.js < "$diagram_file")" || exit 1
+    fi
+
+    if [[ -n "$components_json" ]]; then
+        unset COMPONENTS_FILE
+        export HARDWARE_COMPONENTS="$components_json"
+    fi
+}
+
+# ------------------------------------------------------------
 # Main
 # ------------------------------------------------------------
+
+apply_diagram_components
 
 if [ "$WATCH" == "true" ]; then
     echo "Watch mode enabled. Monitoring /sketch for changes (interval: ${WATCH_INTERVAL}s)..."

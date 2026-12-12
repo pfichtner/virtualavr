@@ -120,11 +120,7 @@ public interface VirtualAvrConnection extends AutoCloseable {
 
 	public static class CommandReply {
 
-		private final UUID replyId;
-
-		public CommandReply(UUID replyId) {
-			this.replyId = replyId;
-		}
+		private UUID replyId;
 
 		public UUID replyId() {
 			return replyId;
@@ -159,6 +155,45 @@ public interface VirtualAvrConnection extends AutoCloseable {
 
 	}
 
+		/**
+		 * The state of a configured hardware component as reported by
+		 * {@link #getComponents()}, keyed by the component's {@code type} and
+		 * {@code id}. The {@link #state() state} map holds component-specific
+		 * values (e.g. a dht22's {@code temperature} and {@code humidity}).
+		 */
+	public static class ComponentState {
+
+		private final String id;
+		private final String type;
+		private final Map<String, Object> state;
+
+		public ComponentState(String id, String type, Map<String, Object> state) {
+			this.id = id;
+			this.type = type;
+			this.state = state;
+			}
+
+		public String id() {
+			return id;
+			}
+
+		public String type() {
+			return type;
+			}
+
+		public Map<String, Object> state() {
+			return state;
+			}
+
+		/**
+		 * @return the value of a single state property, or {@code null} if absent
+		 */
+		public Object state(String property) {
+			return state.get(property);
+			}
+
+	}
+
 	interface Listener<T> {
 		void accept(T t);
 	}
@@ -186,26 +221,26 @@ public interface VirtualAvrConnection extends AutoCloseable {
 	PinStates pinStates();
 
 	/**
-	 * @deprecated use {@link PinStates#last()} instead
-	 * @see #pinStates()
-	 * @see PinStates#last()
-	 */
+	* @deprecated use {@link PinStates#last()} instead
+	* @see #pinStates()
+	* @see PinStates#last()
+	*/
 	@Deprecated
 	Map<String, Object> lastStates();
 
 	/**
-	 * @deprecated use {@link PinStates#last(String)} instead
-	 * @see #pinStates()
-	 * @see PinStates#last(String)
-	 */
+	* @deprecated use {@link PinStates#last(String)} instead
+	* @see #pinStates()
+	* @see PinStates#last(String)
+	*/
 	@Deprecated
 	Object lastState(String pin);
 
 	/**
-	 * @deprecated use {@link PinStates#clear()} instead
-	 * @see #pinStates()
-	 * @see PinStates#clear()
-	 */
+	* @deprecated use {@link PinStates#clear()} instead
+	* @see #pinStates()
+	* @see PinStates#clear()
+	*/
 	@Deprecated
 	VirtualAvrConnection clearStates();
 
@@ -214,6 +249,18 @@ public interface VirtualAvrConnection extends AutoCloseable {
 	VirtualAvrConnection pinState(String pin, int state);
 
 	VirtualAvrConnection pinReportMode(String pin, VirtualAvrConnection.PinReportMode mode);
+
+	/**
+	 * Sets a property of a configured hardware component at runtime (e.g. a
+	 * dht22's {@code temperature}).
+	 *
+	 * @param id       the component's id
+	 * @param property the property to set
+	 * @param value    the new value
+	 * @return this connection
+	 * @throws RuntimeException if the component or property is unknown
+	 */
+	VirtualAvrConnection setComponentProperty(String id, String property, Object value);
 
 	VirtualAvrConnection pause();
 

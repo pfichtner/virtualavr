@@ -43,6 +43,8 @@ Environment variables supported
 - BUILD_EXTRA_FLAGS to set/overwrite defines, e.g. '-DSLEEP_MILLIS=100 -DMESSAGE_TEXT="Hello World"'
 - EEPROM_FILE path to a file where the EEPROM content is stored. If set, EEPROM data persists across restarts; otherwise it is volatile memory
 - EEPROM_SIZE optional; size of EEPROM in bytes. If unset, determined by the board (BUILD_FQBN) — e.g. ATmega328P → 1024, ATmega2560 → 4096 — and falls back to 1024 for unknown boards
+- HARDWARE_COMPONENTS JSON array of simulated hardware components, see [Hardware components](#hardware-components)
+- COMPONENTS_FILE path to a JSON file with hardware components; takes precedence over HARDWARE_COMPONENTS
 - ENABLE_UNSAFE_INSTALL if set to "true", allows installing libraries from Git URLs or ZIP files, which are considered unsafe because they bypass the library manager's verification, see https://arduino.github.io/arduino-cli/1.3/configuration/#configuration-keys
 - SERIAL_TCP_LISTEN — Listen on a TCP port for a serial client instead of creating a PTY (no host-side socat needed), see [SERIAL_TCP_LISTEN](#serial_tcp_listen--tcp-serial-listen-mode)
 - WS_TOKEN if set, WebSocket clients must pass the matching token as the `token` query parameter; if unset, no authentication is required
@@ -63,6 +65,8 @@ The screencast is not uptodate!!!
 - Changes when listening for analog pin state changes ```{ 'type': 'pinState', 'pin': 'A0', 'state': 42 }```
 - When data is received via serial line and serial debug is enabled ```{ 'type': 'serialDebug', 'direction': 'RX', 'bytes': (bytes received) }```
 - When data is send via serial line and serial debug is enabled ```{ 'type': 'serialDebug', 'direction': 'TX', 'bytes': (bytes send) }```
+- Component state changes, broadcast only for components that registered a listener with `listenComponent` ```{ 'type': 'componentState', 'id': 'led1', 'state': { 'pin': '13', 'on': true, 'brightness': 255 } }```
+- Reply to a getComponents request ```{ 'type': 'components', 'components': [ { 'id': 'led1', 'type': 'led', 'state': { ... } } ] }```
 - All messages have a "cpuTime" attribute that contains the seconds (floating point number) the microcontroller cpu is running. 
 - Messages to virtualavr which include a "replyId" are replied by virtualavr after they have been processed. The reply message  is the original message send to virtualavr complemented by an "executed" attribute that is "true". So clients know when their async message has been processed, e.g. when a pin state/value was changed actually. 
 
@@ -72,7 +76,28 @@ The screencast is not uptodate!!!
 - Set a (PWM) pin to the passed state/value ```{ "type": "pinState", "pin": "12", "state": 42 }```
 - Pause or unpause virtualavr ```{ "type": "control", "action": "pause|unpause" }```
 - Enable/disable serial debug ```{ "type": "serialDebug", "state": true|false }```
+- List the configured hardware components and their current state ```{ "type": "getComponents" }``` (see [Hardware components](#hardware-components))
+- Change a hardware component property, e.g. press a button ```{ "type": "setComponentProperty", "id": "button1", "property": "pressed", "value": true }```
+- Register a listener for a hardware component's named event (e.g. an led's `on`/`off`/`toggle`) ```{ "type": "listenComponent", "id": "led1", "event": "on" }``` — reports the current value right away, then on every occurrence (like `pinMode` publishes the current pin state; default event is `toggle`)
 - Any message that has an "replyId" gets replied by virtualavr (see [Sent by virtualavr](#sent-by-virtualavr))
+
+# Hardware components
+Experimental, part of issue #476 (framework, LED, button, and DHT22; LCD1602 and others follow). Simulated peripherals are connected to the AVR pins and can be inspected and driven through the WebSocket API, without any graphical frontend. When no components are configured, simulator behaviour is unchanged.
+
+Configure components as JSON, either inline in `HARDWARE_COMPONENTS` or in a file referenced by `COMPONENTS_FILE` (a plain array or an object with a `components` array):
+```
+docker run -e HARDWARE_COMPONENTS='[{"type":"led","id":"led1","pin":13},{"type":"button","id":"button1","pin":7,"activeLow":true}]' ...
+```
+Invalid configurations (unknown type, unknown pin, duplicate id, missing pin) fail simulator startup with an error naming the offending component.
+
+Wokwi circuits: if the sketch is a Wokwi export (a `.zip` containing `diagram.json`) or a `diagram.json` sits next to the sketch file, the entrypoint derives the components from the diagram automatically (currently `wokwi-led` parts wired to Uno pins become `led` components) — no `HARDWARE_COMPONENTS` needed. A diagram always takes precedence over `HARDWARE_COMPONENTS`/`COMPONENTS_FILE`, and an invalid diagram fails container startup.
+
+Supported component types:
+- `led`: `{ "type": "led", "id": "led1", "pin": 13, "activeLow": false }` — reports `on` and PWM `brightness` (0-255) in its state and advertises `on`/`off`/`toggle` events (broadcast as `componentState` once a listener is registered).
+- `button`: `{ "type": "button", "id": "button1", "pin": 7, "activeLow": true }` — `activeLow` defaults to `true` (line rests high, e.g. `INPUT_PULLUP`, and is pulled low while pressed); press/release it with `setComponentProperty` (`pressed`).
+- `dht22`: `{ "type": "dht22", "id": "temperature", "pin": 2, "temperature": 23.5, "humidity": 65 }` — a single-wire temperature/humidity sensor that a sketch reads through the Adafruit `DHT.h` library. The component drives the 40-bit reply on the data pin in simulated time, so the values are deterministic and independent of any graphical frontend; they appear in the state as `temperature` and `humidity` and can be changed at runtime with `setComponentProperty` (`temperature`, `humidity`).
+
+Component state can be queried with `{ "type": "getComponents" }` (replied as `{ "type": "components", "components": [...] }`) and pushed on change as `{ "type": "componentState", "id": ..., "state": ... }` — but only after a listener is registered with `listenComponent` (which also reports the current value right away, like `pinMode`, so a late subscriber does not miss a state that never changes afterwards). Requesting an unknown component or event is answered with `{ "type": "error", "message": ... }`.
 
 # Serial connection modes
 virtualavr can expose the simulated serial port in two ways:
