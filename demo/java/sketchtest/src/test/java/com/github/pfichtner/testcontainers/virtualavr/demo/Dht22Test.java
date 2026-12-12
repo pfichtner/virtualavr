@@ -32,7 +32,7 @@ class Dht22Test {
 			"[{\"type\":\"dht22\",\"id\":\"sensor\",\"pin\":2,\"temperature\":23.5,\"humidity\":65}]";
 
 	@Container
-	static VirtualAvrContainer<?> virtualAvrContainer = virtualAvrContainer(property("virtualavr.dht22.sketchfile")) //
+	static VirtualAvrContainer<?> virtualAvrContainer = virtualAvrContainer(property("virtualavr.sketchfile")) //
 					.withUnsafeInstall() //
 					.withHardwareComponents(COMPONENTS);
 

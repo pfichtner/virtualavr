@@ -34,7 +34,7 @@ mvn -B -DTESTCONTAINERS_HUB_IMAGE_NAME_PREFIX=localhost \
 echo "Running Java demo (dht22 component)..."
 mvn -B -DTESTCONTAINERS_HUB_IMAGE_NAME_PREFIX=localhost \
       -Dvirtualavr.docker.tag=$DOCKER_IMAGE_TAG \
-      -Dvirtualavr.dht22.sketchfile=../../../test-artifacts/ino-file/dht22/dht22.ino \
+      -Dvirtualavr.sketchfile=../../../test-artifacts/ino-file/dht22/dht22.ino \
       '-Dtest=com.github.pfichtner.testcontainers.virtualavr.demo.Dht22Test' verify --file demo/java/sketchtest/pom.xml
 
 if [ "$SKIP_PIP_INSTALL" != "true" ]; then
