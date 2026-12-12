@@ -361,23 +361,6 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 		return sendAndWaitForReply(new SetPinState(pin, state));
 	}
 
-	/**
-	 * The response to a {@code getComponents} request: the current state of all
-	 * configured hardware components.
-	 */
-	public static class GetComponentsReply extends CommandReply {
-
-		private List<ComponentState> components;
-
-	}
-
-	@SuppressWarnings("unused")
-	private static class CommandWithType extends WithReplyId {
-
-		private final String type = "getComponents";
-
-	}
-
 	@SuppressWarnings("unused")
 	private static class SetComponentProperty extends WithReplyId {
 
@@ -392,10 +375,6 @@ public class DefaultVirtualAvrConnection extends WebSocketClient implements Virt
 			this.value = value;
 		}
 
-	}
-
-	public List<ComponentState> getComponents() {
-		return ((GetComponentsReply) sendAndWaitForReplyAsync(new CommandWithType()).join()).components;
 	}
 
 	public VirtualAvrConnection setComponentProperty(String id, String property, Object value) {

@@ -4,7 +4,6 @@ import static java.lang.Boolean.FALSE;
 import static java.lang.Boolean.TRUE;
 import static java.lang.String.format;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -250,15 +249,6 @@ public interface VirtualAvrConnection extends AutoCloseable {
 	VirtualAvrConnection pinState(String pin, int state);
 
 	VirtualAvrConnection pinReportMode(String pin, VirtualAvrConnection.PinReportMode mode);
-
-	/**
-	 * Returns the current state of all configured hardware components (see
-	 * the image's {@code HARDWARE_COMPONENTS} configuration). The list is
-	 * empty when the image has no components configured.
-	 *
-	 * @return the current state of each configured component
-	 */
-	List<ComponentState> getComponents();
 
 	/**
 	 * Sets a property of a configured hardware component at runtime (e.g. a
