@@ -73,7 +73,7 @@ class Dht22Test {
 	}
 
 	@BeforeEach
-	static void setup() {
+	void setup() {
 		printed.reset();
 	}
 
