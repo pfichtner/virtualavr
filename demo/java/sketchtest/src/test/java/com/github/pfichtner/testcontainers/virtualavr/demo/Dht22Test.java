@@ -20,7 +20,6 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.MethodOrderer;
-import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.testcontainers.junit.jupiter.Container;
@@ -79,13 +78,11 @@ class Dht22Test {
 	}
 
 	@Test
-	@Order(1)
 	void theArduinoPrintsTheConfiguredTemperatureAndHumidity() {
 		await().atMost(ofSeconds(30)).untilAsserted(() -> assertPrintedReading(23.5, 65.0));
 	}
 
 	@Test
-	@Order(2)
 	void theArduinoPrintsTheTemperatureChangedAtRuntime() {
 		virtualAvrContainer.avr().setComponentProperty("sensor", "temperature", 30.0);
 		// The sketch needs a read cycle (2 s) to pick up the new value.
